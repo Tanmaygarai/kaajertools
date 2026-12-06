@@ -19,7 +19,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../lib/firebase';
+import { db, ensureFirebaseInitialized } from '../lib/firebase';
 
 interface ShopSendPageProps {
   shopId: string;
@@ -82,11 +82,11 @@ export const ShopSendPage: React.FC<ShopSendPageProps> = ({
       setShopError('');
       setShop(null);
 
-      if (!isFirebaseConfigured || !db) {
-        if (active) {
-          setShopError('Firebase কনফিগার করা নেই।');
-          setLoadingShop(false);
-        }
+      const ready = await ensureFirebaseInitialized();
+      if (!active) return;
+      if (!ready || !db) {
+        setShopError('Firebase কনফিগার করা নেই।');
+        setLoadingShop(false);
         return;
       }
 

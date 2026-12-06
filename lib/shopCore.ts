@@ -372,6 +372,11 @@ function runMulter(req: HttpReq, res: HttpRes): Promise<void> {
 // ====================
 // Route Handlers
 // ====================
+export async function handlePublicConfig(_req: HttpReq, res: HttpRes): Promise<void> {
+  const firebaseApiKey = (process.env.VITE_FIREBASE_API_KEY || '').trim();
+  sendJson(res, 200, { firebaseApiKey });
+}
+
 export async function handleBotInfo(_req: HttpReq, res: HttpRes): Promise<void> {
   const token = getTelegramToken();
   if (!token) {

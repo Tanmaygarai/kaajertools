@@ -17,19 +17,54 @@ export const FIREBASE_PUBLIC_CONFIG = {
   measurementId: 'G-W6F0RWZ9QK',
 };
 
-export const isFirebaseConfigured = Boolean(apiKey);
+export let isFirebaseConfigured = Boolean(apiKey);
 
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
 let googleProvider: GoogleAuthProvider | null = null;
 
-if (isFirebaseConfigured) {
-  app = initializeApp(FIREBASE_PUBLIC_CONFIG);
+function initFirebaseWithKey(key: string): boolean {
+  const cleanKey = key.trim();
+  if (!cleanKey) return false;
+  if (app && db && auth) {
+    isFirebaseConfigured = true;
+    return true;
+  }
+  app = initializeApp({ ...FIREBASE_PUBLIC_CONFIG, apiKey: cleanKey });
   db = customDatabaseId ? getFirestore(app, customDatabaseId) : getFirestore(app);
   auth = getAuth(app);
   googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
+  isFirebaseConfigured = true;
+  return true;
+}
+
+if (apiKey) {
+  initFirebaseWithKey(apiKey);
+}
+
+let runtimeInitPromise: Promise<boolean> | null = null;
+
+export async function ensureFirebaseInitialized(): Promise<boolean> {
+  if (isFirebaseConfigured && db && auth) return true;
+  if (runtimeInitPromise) return runtimeInitPromise;
+
+  runtimeInitPromise = (async () => {
+    try {
+      const res = await fetch('/api/public-config');
+      if (!res.ok) return false;
+      const data = (await res.json()) as { firebaseApiKey?: string };
+      if (data.firebaseApiKey) {
+        return initFirebaseWithKey(data.firebaseApiKey);
+      }
+    } catch {
+      // ignore if offline
+    }
+    return false;
+  })();
+
+  return runtimeInitPromise;
 }
 
 export { app, auth, db, googleProvider };

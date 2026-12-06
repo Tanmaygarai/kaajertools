@@ -33,7 +33,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
-import { auth, db, isFirebaseConfigured } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { RouteView } from '../types/tools';
 
 interface ShopReceivePageProps {
@@ -90,7 +90,7 @@ export const ShopReceivePage: React.FC<ShopReceivePageProps> = ({
   onBack,
   onNavigate,
 }) => {
-  const { user, authReady, signInWithGoogle, signOutUser } = useSiteConfig();
+  const { user, firebaseReady, authReady, signInWithGoogle, signOutUser } = useSiteConfig();
 
   const [botConfigured, setBotConfigured] = useState<boolean>(false);
   const [botUsername, setBotUsername] = useState<string>('');
@@ -679,10 +679,17 @@ export const ShopReceivePage: React.FC<ShopReceivePageProps> = ({
         </div>
       </section>
 
-      {/* Firebase missing guard */}
-      {!isFirebaseConfigured && (
+      {/* Auth & Config Gate */}
+      {!authReady && (
+        <div className="rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-10 text-center text-sm text-[var(--mut)]">
+          <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#0f2a5c]" />
+          অ্যাকাউন্ট ও কনফিগারেশন যাচাই হচ্ছে...
+        </div>
+      )}
+
+      {authReady && !firebaseReady && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-5 text-sm text-amber-900 dark:text-amber-200">
-          Firebase কনফিগার করা নেই (`VITE_FIREBASE_API_KEY`)। দোকানের ডেটা সংরক্ষণের জন্য Firebase প্রয়োজন।
+          Firebase কনফিগার করা নেই (<code>VITE_FIREBASE_API_KEY</code>)। দোকানের ডেটা সংরক্ষণের জন্য Firebase প্রয়োজন।
         </div>
       )}
 
@@ -715,15 +722,7 @@ export const ShopReceivePage: React.FC<ShopReceivePageProps> = ({
         </div>
       )}
 
-      {/* Auth Gate */}
-      {isFirebaseConfigured && !authReady && (
-        <div className="rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-10 text-center text-sm text-[var(--mut)]">
-          <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#0f2a5c]" />
-          অ্যাকাউন্ট যাচাই হচ্ছে...
-        </div>
-      )}
-
-      {isFirebaseConfigured && authReady && !user && (
+      {firebaseReady && authReady && !user && (
         <div className="rounded-2xl border border-[var(--bd)] bg-[var(--card)] p-8 md:p-10 text-center max-w-xl mx-auto shadow-sm space-y-5">
           <div className="w-14 h-14 rounded-2xl bg-[#0f2a5c] text-[#ffb347] grid place-items-center mx-auto">
             <Store className="w-7 h-7" />
@@ -747,7 +746,7 @@ export const ShopReceivePage: React.FC<ShopReceivePageProps> = ({
       )}
 
       {/* Logged-in Shopkeeper Dashboard */}
-      {isFirebaseConfigured && authReady && user && (
+      {firebaseReady && authReady && user && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Shop & Telegram Setup Form */}
           <form

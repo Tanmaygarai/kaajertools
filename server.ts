@@ -7,6 +7,7 @@ import express, { type Request, type Response } from 'express';
 import {
   handleBotInfo,
   handleDetectTelegram,
+  handlePublicConfig,
   handleSealToken,
   handleShopSend,
   handleTestTelegram,
@@ -24,6 +25,10 @@ async function startServer() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  app.get('/api/public-config', (req: Request, res: Response) => {
+    void handlePublicConfig(req, res);
   });
 
   app.get('/api/shop/bot-info', (req: Request, res: Response) => {

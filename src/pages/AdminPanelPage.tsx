@@ -52,7 +52,6 @@ import {
   OperationType,
   db,
   handleFirestoreError,
-  isFirebaseConfigured,
 } from '../lib/firebase';
 import {
   BlogPostWithMeta,
@@ -108,6 +107,7 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
     toolOverridesMap,
     blogPosts,
     allPhotoPresetsForAdmin,
+    firebaseReady,
     authReady,
     user,
     isAdmin,
@@ -843,7 +843,7 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
   // ==========================
   // SETUP / AUTH GATES
   // ==========================
-  if (!isFirebaseConfigured) {
+  if (authReady && !firebaseReady) {
     return (
       <div className="max-w-2xl mx-auto space-y-5">
         <button

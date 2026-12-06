@@ -35,6 +35,7 @@ import {
   OperationType,
   auth,
   db,
+  ensureFirebaseInitialized,
   googleProvider,
   handleFirestoreError,
   isFirebaseConfigured,
@@ -115,6 +116,7 @@ interface SiteConfigContextValue {
   photoPresets: PhotoSignaturePreset[];
   allPhotoPresetsForAdmin: PhotoPresetWithMeta[];
   loadingConfig: boolean;
+  firebaseReady: boolean;
   authReady: boolean;
   user: User | null;
   isAdmin: boolean;
@@ -136,9 +138,10 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
   const [toolOverridesMap, setToolOverridesMap] = useState<Record<string, ToolOverrideData>>({});
   const [firestoreBlogs, setFirestoreBlogs] = useState<BlogPostWithMeta[]>([]);
   const [firestorePresets, setFirestorePresets] = useState<PhotoPresetWithMeta[]>([]);
-  const [loadingConfig, setLoadingConfig] = useState<boolean>(isFirebaseConfigured);
+  const [loadingConfig, setLoadingConfig] = useState<boolean>(true);
+  const [firebaseReady, setFirebaseReady] = useState<boolean>(isFirebaseConfigured);
 
-  const [authReady, setAuthReady] = useState<boolean>(!isFirebaseConfigured);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [rulesBlocked, setRulesBlocked] = useState<boolean>(false);
@@ -199,26 +202,40 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [user, verifyAdminRole]);
 
   useEffect(() => {
-    if (!auth) {
-      setAuthReady(true);
-      return;
-    }
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      if (nextUser) {
-        setAdminChecking(true);
-        const res = await verifyAdminRole(nextUser);
-        setIsAdmin(res.allowed);
-        setRulesBlocked(res.blockedByRules);
-        setAdminChecking(false);
-      } else {
-        setIsAdmin(false);
-        setRulesBlocked(false);
-        setAdminChecking(false);
+    let active = true;
+    let unsub: (() => void) | undefined;
+
+    const bootstrapAuth = async () => {
+      const ready = await ensureFirebaseInitialized();
+      if (!active) return;
+      setFirebaseReady(ready);
+      if (!ready || !auth) {
+        setAuthReady(true);
+        setLoadingConfig(false);
+        return;
       }
-      setAuthReady(true);
-    });
-    return unsub;
+      unsub = onAuthStateChanged(auth, async (nextUser) => {
+        setUser(nextUser);
+        if (nextUser) {
+          setAdminChecking(true);
+          const res = await verifyAdminRole(nextUser);
+          setIsAdmin(res.allowed);
+          setRulesBlocked(res.blockedByRules);
+          setAdminChecking(false);
+        } else {
+          setIsAdmin(false);
+          setRulesBlocked(false);
+          setAdminChecking(false);
+        }
+        setAuthReady(true);
+      });
+    };
+
+    void bootstrapAuth();
+    return () => {
+      active = false;
+      if (unsub) unsub();
+    };
   }, [verifyAdminRole]);
 
   const refreshPublicConfig = useCallback(async () => {
@@ -301,8 +318,10 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
-    void refreshPublicConfig();
-  }, [refreshPublicConfig]);
+    if (firebaseReady) {
+      void refreshPublicConfig();
+    }
+  }, [firebaseReady, refreshPublicConfig]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!auth || !googleProvider) {
@@ -410,6 +429,7 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
       photoPresets,
       allPhotoPresetsForAdmin,
       loadingConfig,
+      firebaseReady,
       authReady,
       user,
       isAdmin,
@@ -430,6 +450,7 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
       photoPresets,
       allPhotoPresetsForAdmin,
       loadingConfig,
+      firebaseReady,
       authReady,
       user,
       isAdmin,
