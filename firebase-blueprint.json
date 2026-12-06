@@ -1,0 +1,687 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator account record for Kaajer Tools.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address of the admin.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the administrator.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["superadmin", "admin"],
+          "description": "Role assigned to the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "AdminEmailRecord": {
+      "title": "AdminEmailRecord",
+      "description": "Email-based administrator allowlist entry manageable directly from Admin Panel.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase Gmail/Google email address granted admin access.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional admin label or name.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["superadmin", "admin"],
+          "description": "Admin privilege tier."
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "UID of admin who added this email.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when email was added."
+        }
+      },
+      "required": ["email", "displayName", "role", "addedBy", "createdAt"]
+    },
+    "AdminBootstrapSetting": {
+      "title": "AdminBootstrapSetting",
+      "description": "Optional flag document controlling whether bootstrapped fallback email remains active.",
+      "type": "object",
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "description": "When true, disables the hardcoded bootstrap fallback email."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of toggle."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of admin who toggled bootstrap fallback.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["disabled", "updatedAt", "updatedBy"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public site-wide settings, notice ticker, and support contact strings.",
+      "type": "object",
+      "properties": {
+        "tickerText": {
+          "type": "string",
+          "description": "Scrolling orange ticker announcement text.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "noticeBanner": {
+          "type": "string",
+          "description": "Optional notice box highlight banner text.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "noticeEnabled": {
+          "type": "boolean",
+          "description": "Whether the home notice banner is shown."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "description": "Support WhatsApp number displayed in header/contact.",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "helpdeskEmail": {
+          "type": "string",
+          "description": "Public helpdesk contact email.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "heroTitle": {
+          "type": "string",
+          "description": "Home hero heading line 1.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroHighlight": {
+          "type": "string",
+          "description": "Home hero highlighted heading line 2.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "description": "Home hero description text.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the admin who updated settings.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "tickerText",
+        "noticeBanner",
+        "noticeEnabled",
+        "whatsappNumber",
+        "helpdeskEmail",
+        "heroTitle",
+        "heroHighlight",
+        "heroSubtitle",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "ToolOverride": {
+      "title": "ToolOverride",
+      "description": "Admin override controlling visibility, labels, and badges for a built-in tool.",
+      "type": "object",
+      "properties": {
+        "toolId": {
+          "type": "string",
+          "description": "Canonical tool ID matching TOOLS_CONFIG.",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the tool is visible on the site."
+        },
+        "title": {
+          "type": "string",
+          "description": "Custom bilingual tool title.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Custom tool subtitle.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "isNew": {
+          "type": "boolean",
+          "description": "Show NEW badge on the tool card."
+        },
+        "ribbonText": {
+          "type": "string",
+          "description": "Corner ribbon label on gradient cards.",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Optional display priority weight."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of updating admin.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "toolId",
+        "enabled",
+        "title",
+        "subtitle",
+        "isNew",
+        "ribbonText",
+        "sortOrder",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "BlogPostDoc": {
+      "title": "BlogPostDoc",
+      "description": "Bilingual Bangla + English how-to guide stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "URL slug ID of the post.",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Article headline.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "description": "Guide category label.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "description": "Display publication date string.",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "readTime": {
+          "type": "string",
+          "description": "Estimated read time label.",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "views": {
+          "type": "number",
+          "description": "Display read counter."
+        },
+        "thumbColor": {
+          "type": "string",
+          "description": "Hex color for article thumbnail header.",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Short summary shown on blog cards.",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "steps": {
+          "type": "array",
+          "description": "Ordered step-by-step guide sections (1 to 15 items)."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the article is publicly visible."
+        },
+        "postType": {
+          "type": "string",
+          "enum": ["guide", "job-update", "notification", "scheme"],
+          "description": "Post classification for Job Updates, Notifications, Schemes, or Guides."
+        },
+        "bannerUrl": {
+          "type": "string",
+          "description": "16:9 YouTube-style banner preset key or HTTPS image URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "organization": {
+          "type": "string",
+          "description": "Recruiting organization or department label.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "vacancy": {
+          "type": "string",
+          "description": "Vacancy count or notice highlight.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "lastDate": {
+          "type": "string",
+          "description": "Application deadline or update date badge.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "officialLink": {
+          "type": "string",
+          "description": "Optional official notification or apply HTTPS URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of admin who saved this post.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "date",
+        "readTime",
+        "views",
+        "thumbColor",
+        "excerpt",
+        "steps",
+        "published",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PhotoPresetDoc": {
+      "title": "PhotoPresetDoc",
+      "description": "Configurable Photo + Signature Size preset dimensions and KB limits.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Preset identifier slug.",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "English preset label.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "bnName": {
+          "type": "string",
+          "description": "Bangla subtitle for the preset.",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["photo", "signature", "custom"],
+          "description": "Preset type category."
+        },
+        "widthPx": {
+          "type": "number",
+          "description": "Target width in pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "description": "Target height in pixels."
+        },
+        "minKB": {
+          "type": "number",
+          "description": "Minimum target KB size."
+        },
+        "maxKB": {
+          "type": "number",
+          "description": "Maximum target KB size."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["jpeg", "png"],
+          "description": "Default export image format."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Whether preset unlocks custom pixel editing."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether preset is active for visitors."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of updating admin.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bnName",
+        "category",
+        "widthPx",
+        "heightPx",
+        "minKB",
+        "maxKB",
+        "format",
+        "isCustom",
+        "enabled",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Visitor contact message or tool suggestion (strictly admin-read only).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["contact", "tool-suggestion"],
+          "description": "Submission source category."
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional or provided visitor name.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional visitor email (PII, never public).",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "description": "Visitor feedback or inquiry text.",
+          "minLength": 2,
+          "maxLength": 1500
+        },
+        "searchQuery": {
+          "type": "string",
+          "description": "Search query that led to a tool suggestion.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewed", "resolved"],
+          "description": "Admin moderation status."
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Internal admin resolution note.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest moderation action."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "email",
+        "message",
+        "searchQuery",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShopProfile": {
+      "title": "ShopProfile",
+      "description": "Cyber cafe or print shop QR-to-Telegram receiver profile (never stores raw Telegram chat IDs publicly).",
+      "type": "object",
+      "properties": {
+        "shopId": {
+          "type": "string",
+          "description": "Unique URL slug for the shop QR code.",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the shop owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Display name of the shop shown on QR poster and customer upload page.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "areaLabel": {
+          "type": "string",
+          "description": "Optional non-PII locality or landmark label for the shop.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the shop currently accepts customer files."
+        },
+        "routingToken": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted server token routing files to shop Telegram chat.",
+          "minLength": 20,
+          "maxLength": 500
+        },
+        "botUsername": {
+          "type": "string",
+          "description": "Connected Telegram bot username.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "totalReceived": {
+          "type": "number",
+          "description": "Total transfer count for the shop."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp."
+        }
+      },
+      "required": [
+        "shopId",
+        "ownerUid",
+        "shopName",
+        "areaLabel",
+        "isActive",
+        "routingToken",
+        "botUsername",
+        "totalReceived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShopTransferLog": {
+      "title": "ShopTransferLog",
+      "description": "Metadata-only log of files forwarded to a shop's Telegram (no files stored).",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "description": "Customer display name provided during upload.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional print/service instruction.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "fileCount": {
+          "type": "number",
+          "description": "Number of files sent in this batch."
+        },
+        "fileNames": {
+          "type": "array",
+          "description": "Bounded list of up to 10 sent filenames."
+        },
+        "totalSizeKB": {
+          "type": "number",
+          "description": "Combined KB size of the transfer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the transfer."
+        }
+      },
+      "required": [
+        "customerName",
+        "note",
+        "fileCount",
+        "fileNames",
+        "totalSizeKB",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "UID-based authorized admin records used by RBAC rules."
+    },
+    "/adminEmails/{emailKey}": {
+      "schema": { "$ref": "#/entities/AdminEmailRecord" },
+      "description": "Email-based admin allowlist editable directly inside Admin Panel."
+    },
+    "/adminSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminBootstrapSetting" },
+      "description": "Bootstrap admin fallback toggle setting."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public site-wide configuration document (e.g. main)."
+    },
+    "/toolOverrides/{toolId}": {
+      "schema": { "$ref": "#/entities/ToolOverride" },
+      "description": "Admin overrides for built-in tools visibility and text."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPostDoc" },
+      "description": "Guides and tutorials managed through Admin Panel."
+    },
+    "/photoPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/PhotoPresetDoc" },
+      "description": "Editable Photo + Signature Size Tool presets."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Visitor contact inquiries and tool suggestions (admin-only reads)."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/ShopProfile" },
+      "description": "Shop QR receiver profiles and encrypted Telegram routing tokens."
+    },
+    "/shops/{shopId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/ShopTransferLog" },
+      "description": "Owner-only metadata receipt logs for shop file transfers."
+    }
+  }
+}
