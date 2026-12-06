@@ -196,41 +196,69 @@ export const ShopSendPage: React.FC<ShopSendPageProps> = ({
 
     setSending(true);
     try {
-      const formData = new FormData();
-      formData.append('shopId', shop.shopId);
-      formData.append('shopName', shop.shopName);
-      formData.append('routingToken', shop.routingToken);
-      formData.append('customerName', trimmedName);
-      formData.append('note', note.trim());
+      const shouldSendOneByOne =
+        files.length > 1 && totalSelectedBytes > 4 * 1024 * 1024;
+      const batches = shouldSendOneByOne
+        ? files.map((f, idx) => ({ items: [f], batchIndex: idx, batchTotal: files.length }))
+        : [{ items: files, batchIndex: 0, batchTotal: files.length }];
 
-      files.forEach((item) => {
-        formData.append('files', item.file, item.file.name);
-      });
+      const sentNames: string[] = [];
+      let sentCount = 0;
+      let totalSizeKB = 0;
 
-      const res = await fetch('/api/shop/send', {
-        method: 'POST',
-        body: formData,
-      });
+      for (const batch of batches) {
+        const formData = new FormData();
+        formData.append('shopId', shop.shopId);
+        formData.append('shopName', shop.shopName);
+        formData.append('routingToken', shop.routingToken);
+        formData.append('customerName', trimmedName);
+        formData.append('note', note.trim());
+        formData.append('batchIndex', String(batch.batchIndex));
+        formData.append('batchTotal', String(batch.batchTotal));
 
-      const data = (await res.json()) as {
-        ok?: boolean;
-        sentCount?: number;
-        fileNames?: string[];
-        totalSizeKB?: number;
-        message?: string;
-      };
+        batch.items.forEach((item) => {
+          formData.append('files', item.file, item.file.name);
+        });
 
-      if (!res.ok || !data.ok) {
-        setErrorMsg(
-          data.message || 'ফাইল পাঠানো যায়নি। একটু পর আবার চেষ্টা করুন।'
-        );
-        return;
+        const res = await fetch('/api/shop/send', {
+          method: 'POST',
+          body: formData,
+        });
+
+        let data: {
+          ok?: boolean;
+          sentCount?: number;
+          fileNames?: string[];
+          totalSizeKB?: number;
+          message?: string;
+        } = {};
+        try {
+          data = (await res.json()) as typeof data;
+        } catch {
+          if (res.status === 413) {
+            setErrorMsg(
+              'ফাইলটি হোস্টিং সার্ভারের সাইজ সীমার (4.5 MB) চেয়ে বড়। অনুগ্রহ করে ছোট ফাইল বা কমপ্রেসড ছবি/PDF পাঠান।'
+            );
+            return;
+          }
+        }
+
+        if (!res.ok || !data.ok) {
+          setErrorMsg(
+            data.message || 'ফাইল পাঠানো যায়নি। একটু পর আবার চেষ্টা করুন।'
+          );
+          return;
+        }
+
+        sentNames.push(...(data.fileNames || batch.items.map((f) => f.file.name)));
+        sentCount += data.sentCount || batch.items.length;
+        totalSizeKB +=
+          data.totalSizeKB ||
+          Math.max(
+            1,
+            Math.round(batch.items.reduce((s, f) => s + f.file.size, 0) / 1024)
+          );
       }
-
-      const sentNames = data.fileNames || files.map((f) => f.file.name);
-      const sentCount = data.sentCount || files.length;
-      const totalSizeKB =
-        data.totalSizeKB || Math.max(1, Math.round(totalSelectedBytes / 1024));
 
       // Best-effort metadata-only receipt in Firestore (files are never saved in DB)
       if (db) {
