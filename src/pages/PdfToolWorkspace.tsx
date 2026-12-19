@@ -33,6 +33,12 @@ import {
   signPdf,
   splitPdf,
 } from '../utils/pdfUtils';
+import {
+  enhancePdfForXerox,
+  protectPdfWithPassword,
+  renderXeroxPreviewPair,
+  unlockPdfWithPassword,
+} from '../utils/pdfSecurity';
 import { PrivacyNote } from '../components/PrivacyNote';
 
 interface PdfToolWorkspaceProps {
@@ -113,6 +119,21 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
 
   const [organizePages, setOrganizePages] = useState<OrganizePageState[]>([]);
 
+  // Xerox / Protect / Unlock states
+  const [xeroxMode, setXeroxMode] = useState<'bw-clean' | 'grayscale-crisp' | 'high-contrast'>('bw-clean');
+  const [xeroxThreshold, setXeroxThreshold] = useState(178);
+  const [xeroxContrast, setXeroxContrast] = useState(1.35);
+  const [xeroxBrightness, setXeroxBrightness] = useState(12);
+  const [xeroxDpi, setXeroxDpi] = useState(170);
+  const [xeroxPreview, setXeroxPreview] = useState<{ beforeUrl: string; afterUrl: string } | null>(null);
+  const [xeroxPreviewLoading, setXeroxPreviewLoading] = useState(false);
+
+  const [pdfPassword, setPdfPassword] = useState('');
+  const [pdfPasswordConfirm, setPdfPasswordConfirm] = useState('');
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockDpi, setUnlockDpi] = useState(180);
+  const [showPdfPwd, setShowPdfPwd] = useState(false);
+
   const resetAll = () => {
     imageFiles.forEach((im) => URL.revokeObjectURL(im.previewUrl));
     setPdfFiles([]);
@@ -121,6 +142,10 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
     setSelectedPages([]);
     setJpgResults([]);
     setOrganizePages([]);
+    setXeroxPreview(null);
+    setPdfPassword('');
+    setPdfPasswordConfirm('');
+    setUnlockPassword('');
     setError(null);
     setStatusMsg(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -131,6 +156,35 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
     resetAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
+
+  useEffect(() => {
+    if (tool.id !== 'xerox-pdf' || pdfFiles.length === 0) {
+      setXeroxPreview(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setXeroxPreviewLoading(true);
+      try {
+        const pair = await renderXeroxPreviewPair(pdfFiles[0].bytes, {
+          mode: xeroxMode,
+          threshold: xeroxThreshold,
+          contrast: xeroxContrast,
+          brightness: xeroxBrightness,
+        });
+        if (!cancelled) setXeroxPreview(pair);
+      } catch {
+        if (!cancelled) setXeroxPreview(null);
+      } finally {
+        if (!cancelled) setXeroxPreviewLoading(false);
+      }
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tool.id, pdfFiles, xeroxMode, xeroxThreshold, xeroxContrast, xeroxBrightness]);
 
   const isImageInput = tool.id === 'jpg-to-pdf';
   const isMultiPdf = tool.id === 'merge-pdf';
@@ -185,6 +239,30 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
       } else {
         const f = incoming[0];
         const bytes = await f.arrayBuffer();
+
+        if (tool.id === 'unlock-pdf') {
+          let pageCount = 0;
+          try {
+            pageCount = await getPdfPageCount(bytes);
+          } catch {
+            // Encrypted PDF expected — page count will be read once password is supplied
+            pageCount = 0;
+          }
+          setPdfFiles([
+            {
+              id: `${Date.now()}`,
+              name: f.name,
+              size: f.size,
+              bytes,
+              pageCount,
+            },
+          ]);
+          setThumbs([]);
+          setSelectedPages([]);
+          setStatusMsg('PDF লোড হয়েছে। নিচে জানা পাসওয়ার্ড দিয়ে আনলক করুন।');
+          return;
+        }
+
         const pageCount = await getPdfPageCount(bytes);
         setPdfFiles([
           {
@@ -198,6 +276,12 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
         setRangeInput(pageCount > 1 ? `1-${Math.min(2, pageCount)}` : '1');
         setSelectedPages([]);
         setSigPageNum(1);
+
+        // Skip thumbnail rendering for tools that render their own preview or do not need thumbnails
+        if (tool.id === 'xerox-pdf' || tool.id === 'protect-pdf') {
+          setThumbs([]);
+          return;
+        }
 
         // Render visual thumbnails for single-PDF tools
         setLoadingThumbs(true);
@@ -479,6 +563,39 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
           );
           downloadBytes(out, `${baseName}-organized.pdf`);
           setStatusMsg(`Saved organized PDF with ${organizePages.length} page(s).`);
+          break;
+        }
+
+        case 'xerox-pdf': {
+          const out = await enhancePdfForXerox(mainPdf.bytes, {
+            mode: xeroxMode,
+            threshold: xeroxThreshold,
+            contrast: xeroxContrast,
+            brightness: xeroxBrightness,
+            dpi: xeroxDpi,
+          });
+          downloadBytes(out, `${baseName}-xerox.pdf`);
+          setStatusMsg(`Xerox B&W print-ready PDF তৈরি হয়েছে (${formatBytes(out.byteLength)})।`);
+          break;
+        }
+
+        case 'protect-pdf': {
+          if (!pdfPassword.trim()) {
+            throw new Error('দয়া করে একটি পাসওয়ার্ড লিখুন।');
+          }
+          if (pdfPassword !== pdfPasswordConfirm) {
+            throw new Error('দুটি পাসওয়ার্ড এক নয়! আবার মিলিয়ে লিখুন।');
+          }
+          const out = await protectPdfWithPassword(mainPdf.bytes, pdfPassword);
+          downloadBytes(out, `${baseName}-protected.pdf`);
+          setStatusMsg('পাসওয়ার্ড-সুরক্ষিত (128-bit) PDF ডাউনলোড হয়েছে।');
+          break;
+        }
+
+        case 'unlock-pdf': {
+          const out = await unlockPdfWithPassword(mainPdf.bytes, unlockPassword, unlockDpi);
+          downloadBytes(out, `${baseName}-unlocked.pdf`);
+          setStatusMsg(`আনলক করা PDF ডাউনলোড হয়েছে (${formatBytes(out.byteLength)})।`);
           break;
         }
       }
@@ -1237,6 +1354,205 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
                 </select>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Xerox / B&W Print Enhancer Options */}
+        {tool.id === 'xerox-pdf' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'bw-clean', label: 'Clean B&W (Xerox)' },
+                  { id: 'grayscale-crisp', label: 'Crisp Grayscale' },
+                  { id: 'high-contrast', label: 'Sharp Binary (Ink Saver)' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setXeroxMode(m.id)}
+                  className={`px-3.5 py-1.5 rounded-[10px] text-xs sm:text-sm font-semibold cursor-pointer ${
+                    xeroxMode === m.id
+                      ? 'bg-[#0f2a5c] text-white'
+                      : 'bg-[var(--bg)] border border-[var(--bd)] text-[var(--tx)]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold mb-1 tabular-nums">
+                  Whiteness Threshold ({xeroxThreshold})
+                </label>
+                <input
+                  type="range"
+                  min={110}
+                  max={235}
+                  value={xeroxThreshold}
+                  onChange={(e) => setXeroxThreshold(Number(e.target.value))}
+                  className="w-full accent-[#f57c00]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1 tabular-nums">
+                  Contrast ({xeroxContrast.toFixed(2)}×)
+                </label>
+                <input
+                  type="range"
+                  min={0.8}
+                  max={2.4}
+                  step={0.05}
+                  value={xeroxContrast}
+                  onChange={(e) => setXeroxContrast(Number(e.target.value))}
+                  className="w-full accent-[#f57c00]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1 tabular-nums">
+                  Brightness ({xeroxBrightness >= 0 ? `+${xeroxBrightness}` : xeroxBrightness})
+                </label>
+                <input
+                  type="range"
+                  min={-40}
+                  max={60}
+                  value={xeroxBrightness}
+                  onChange={(e) => setXeroxBrightness(Number(e.target.value))}
+                  className="w-full accent-[#f57c00]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1 tabular-nums">
+                  Print DPI ({xeroxDpi} DPI)
+                </label>
+                <select
+                  value={xeroxDpi}
+                  onChange={(e) => setXeroxDpi(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                >
+                  <option value={140}>140 DPI (Fast / Smaller)</option>
+                  <option value={170}>170 DPI (Balanced Xerox)</option>
+                  <option value={220}>220 DPI (High Sharpness)</option>
+                </select>
+              </div>
+            </div>
+
+            {pdfFiles.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-[var(--mut)]">
+                  <span>Page 1 Preview — Before vs After</span>
+                  {xeroxPreviewLoading && <span>Updating preview...</span>}
+                </div>
+                {xeroxPreview && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-[12px] border border-[var(--bd)] bg-[var(--bg)] p-2.5 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-[var(--mut)]">Before (Original)</div>
+                      <img
+                        src={xeroxPreview.beforeUrl}
+                        alt="Original page 1"
+                        className="w-full max-h-[340px] object-contain rounded bg-white border border-[var(--bd)]"
+                      />
+                    </div>
+                    <div className="rounded-[12px] border border-[var(--bd)] bg-[var(--bg)] p-2.5 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-[#f57c00]">After (Xerox Print Ready)</div>
+                      <img
+                        src={xeroxPreview.afterUrl}
+                        alt="Enhanced page 1"
+                        className="w-full max-h-[340px] object-contain rounded bg-white border border-[var(--bd)]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Protect PDF Options */}
+        {tool.id === 'protect-pdf' && (
+          <div className="max-w-md space-y-3">
+            <div>
+              <label className="block text-xs font-bold mb-1">Set Open Password *</label>
+              <input
+                type={showPdfPwd ? 'text' : 'password'}
+                value={pdfPassword}
+                onChange={(e) => setPdfPassword(e.target.value)}
+                placeholder="পাসওয়ার্ড লিখুন (যেমন: Abc@1234)"
+                className="w-full px-3 py-2.5 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              />
+              {pdfPassword && (
+                <div className="mt-1 text-[11px] font-semibold text-[var(--mut)]">
+                  শক্তি:{' '}
+                  {pdfPassword.length >= 10 && /[^a-zA-Z0-9]/.test(pdfPassword)
+                    ? 'শক্তিশালী (Strong)'
+                    : pdfPassword.length >= 6
+                      ? 'মাঝারি (Medium)'
+                      : 'দুর্বল (অন্তত ৬ অক্ষর দিন)'}
+                </div>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Confirm Password *</label>
+              <input
+                type={showPdfPwd ? 'text' : 'password'}
+                value={pdfPasswordConfirm}
+                onChange={(e) => setPdfPasswordConfirm(e.target.value)}
+                placeholder="পাসওয়ার্ড আবার লিখুন"
+                className="w-full px-3 py-2.5 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              />
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPdfPwd}
+                onChange={(e) => setShowPdfPwd(e.target.checked)}
+                className="accent-[#f57c00]"
+              />
+              পাসওয়ার্ড দেখান
+            </label>
+          </div>
+        )}
+
+        {/* Unlock PDF Options */}
+        {tool.id === 'unlock-pdf' && (
+          <div className="max-w-md space-y-3">
+            <p className="text-xs text-[var(--mut)] m-0">
+              শুধুমাত্র আপনার জানা পাসওয়ার্ড দিয়েই PDF আনলক করে প্রিন্ট-রেডি কপি তৈরি করা যায়। সব প্রসেসিং আপনার ব্রাউজারেই হয়।
+            </p>
+            <div>
+              <label className="block text-xs font-bold mb-1">Current PDF Password *</label>
+              <input
+                type={showPdfPwd ? 'text' : 'password'}
+                value={unlockPassword}
+                onChange={(e) => setUnlockPassword(e.target.value)}
+                placeholder="PDF-এর বর্তমান পাসওয়ার্ড লিখুন"
+                className="w-full px-3 py-2.5 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Output Print Quality (DPI)</label>
+              <select
+                value={unlockDpi}
+                onChange={(e) => setUnlockDpi(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              >
+                <option value={150}>150 DPI (Fast)</option>
+                <option value={180}>180 DPI (Recommended)</option>
+                <option value={220}>220 DPI (Sharp Print)</option>
+              </select>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPdfPwd}
+                onChange={(e) => setShowPdfPwd(e.target.checked)}
+                className="accent-[#f57c00]"
+              />
+              পাসওয়ার্ড দেখান
+            </label>
           </div>
         )}
 

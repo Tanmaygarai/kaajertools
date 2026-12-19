@@ -3,7 +3,9 @@ import { Clock, MessageSquarePlus, Search, Star, Trash2, X } from 'lucide-react'
 import { BlogPostType, RouteView, ToolItem } from '../types/tools';
 import { GradientToolCard, PdfToolCard } from '../components/ToolCard';
 import { BlogCard } from '../components/BlogCard';
+import { SponsorBanner } from '../components/SponsorBanner';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HomePageProps {
   onNavigate: (route: RouteView) => void;
@@ -32,6 +34,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [suggestSubmitted, setSuggestSubmitted] = useState(false);
 
   const { siteConfig, tools, blogPosts, submitFeedbackOrContact } = useSiteConfig();
+  const { t } = useLanguage();
   const [suggestSubmitting, setSuggestSubmitting] = useState(false);
   const [suggestSavedCloud, setSuggestSavedCloud] = useState(false);
 
@@ -156,7 +159,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               setSearchQuery(e.target.value);
               setSuggestSubmitted(false);
             }}
-            placeholder='Search tools in বাংলা বা English (e.g. "pan", "ফটো", "pdf", "signature")...'
+            placeholder={t.searchPlaceholder}
             aria-label="Search all tools"
             className="w-full pl-11 pr-20 py-3 rounded-[14px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] text-sm sm:text-base focus:outline-none focus:border-[#f57c00]"
           />
@@ -334,6 +337,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
+      <SponsorBanner placement="home-top" />
+
       {/* Favourites Row (Saved in localStorage) */}
       {favoriteTools.length > 0 && (
         <section className="border border-[var(--bd)] rounded-[22px] p-5 bg-[var(--card)] space-y-3.5">
@@ -430,7 +435,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       >
         <div className="text-center mb-5">
           <h2 className="text-xl sm:text-2xl font-bold m-0 mb-1">
-            ⭐ প্রিমিয়াম টুলস / Premium Tools
+            ⭐ {t.premiumSection}
           </h2>
           <p className="text-[14px] text-[var(--mut)] m-0">
             ফটো, আইডি কার্ড, বায়োডাটা ও ভিজিটিং কার্ড — সম্পূর্ণ ব্রাউজারে বিনামূল্যে ব্যবহার করুন
@@ -458,7 +463,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       >
         <div className="text-center mb-5">
           <h2 className="text-xl sm:text-2xl font-bold m-0 mb-1">
-            🎁 ফ্রি টুলস / Free Tools
+            🎁 {t.freeSection}
           </h2>
           <p className="text-[14px] text-[var(--mut)] m-0">
             দৈনন্দিন কাজের বিনামূল্যের PDF, Image ও ডকুমেন্ট টুলস
@@ -478,6 +483,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           ))}
         </div>
       </section>
+
+      <SponsorBanner placement="below-tools" />
 
       {/* Latest Blogs, Job Updates & Notifications (YouTube 16:9 Banner Style) */}
       <section className="pt-2 space-y-4">
@@ -544,6 +551,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         )}
       </section>
+
+      <SponsorBanner placement="home-bottom" />
     </div>
   );
 };

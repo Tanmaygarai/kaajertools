@@ -16,9 +16,15 @@ import { CardCropHubPage } from './pages/CardCropHubPage';
 import { CardCropPage } from './pages/CardCropPage';
 import { ShopReceivePage } from './pages/ShopReceivePage';
 import { ShopSendPage } from './pages/ShopSendPage';
+import { AgeCalculatorPage } from './pages/AgeCalculatorPage';
+import { QrStudioPage } from './pages/QrStudioPage';
+import { TypingTestPage } from './pages/TypingTestPage';
+import { CalculatorHubPage } from './pages/CalculatorHubPage';
+import { PosterMakerPage } from './pages/PosterMakerPage';
 import { CARD_TYPES_CONFIG, CardTypeId } from './config/cardTypesConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SiteConfigProvider } from './contexts/SiteConfigContext';
+import { LanguageProvider } from './contexts/LanguageContext';
 import {
   clearFavoriteTools,
   clearRecentTools,
@@ -61,6 +67,16 @@ function routeToHash(route: RouteView): string {
       return '#shop-receive';
     case 'shop-send':
       return `#shop-send/${route.shopId}`;
+    case 'age-calculator':
+      return '#age-calculator';
+    case 'qr-studio':
+      return '#qr-studio';
+    case 'typing-test':
+      return '#typing-test';
+    case 'calculators':
+      return '#calculators';
+    case 'poster-maker':
+      return '#poster-maker';
   }
 }
 
@@ -105,6 +121,11 @@ function hashToRoute(hash: string): RouteView {
   if (clean.startsWith('shop-send/')) {
     return { page: 'shop-send', shopId: clean.slice('shop-send/'.length).trim() };
   }
+  if (clean === 'age-calculator') return { page: 'age-calculator' };
+  if (clean === 'qr-studio') return { page: 'qr-studio' };
+  if (clean === 'typing-test') return { page: 'typing-test' };
+  if (clean === 'calculators') return { page: 'calculators' };
+  if (clean === 'poster-maker') return { page: 'poster-maker' };
   return { page: 'home' };
 }
 
@@ -277,6 +298,26 @@ function App() {
           onBackHome={() => navigate({ page: 'home' })}
         />
       )}
+
+      {route.page === 'age-calculator' && (
+        <AgeCalculatorPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'qr-studio' && (
+        <QrStudioPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'typing-test' && (
+        <TypingTestPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'calculators' && (
+        <CalculatorHubPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'poster-maker' && (
+        <PosterMakerPage onBack={() => navigate({ page: 'home' })} />
+      )}
     </Layout>
   );
 }
@@ -284,9 +325,11 @@ function App() {
 export default function AppWithProviders() {
   return (
     <ErrorBoundary>
-      <SiteConfigProvider>
-        <App />
-      </SiteConfigProvider>
+      <LanguageProvider>
+        <SiteConfigProvider>
+          <App />
+        </SiteConfigProvider>
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

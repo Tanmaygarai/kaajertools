@@ -12,7 +12,12 @@ export type RouteView =
   | { page: 'contact' }
   | { page: 'admin' }
   | { page: 'shop-receive' }
-  | { page: 'shop-send'; shopId: string };
+  | { page: 'shop-send'; shopId: string }
+  | { page: 'age-calculator' }
+  | { page: 'qr-studio' }
+  | { page: 'typing-test' }
+  | { page: 'calculators' }
+  | { page: 'poster-maker' };
 
 export type ToolGroup = 'premium' | 'free' | 'pdf';
 

@@ -3,6 +3,7 @@ import { Moon, Sun } from 'lucide-react';
 import { RouteView } from '../types/tools';
 import { HeaderPWAInstallButton, MobilePWAInstallBanner } from './PWAInstallUI';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
+import { AppLanguage, useLanguage } from '../contexts/LanguageContext';
 
 interface LayoutProps {
   currentRoute: RouteView;
@@ -20,6 +21,7 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const { siteConfig } = useSiteConfig();
+  const { lang, setLang, t } = useLanguage();
   const activeTab =
     currentRoute.page === 'pdf' || currentRoute.page === 'pdf-tool'
       ? 'pdf'
@@ -38,12 +40,18 @@ export const Layout: React.FC<LayoutProps> = ({
     label: string;
     route: RouteView;
   }[] = [
-    { id: 'home', label: 'Home', route: { page: 'home' } },
-    { id: 'blog', label: 'Blog', route: { page: 'blog' } },
-    { id: 'pdf', label: 'PDF Tools', route: { page: 'pdf' } },
-    { id: 'card-crop', label: 'Card Crop', route: { page: 'card-crop' } },
-    { id: 'shop-receive', label: 'Shop QR', route: { page: 'shop-receive' } },
-    { id: 'contact', label: 'Contact', route: { page: 'contact' } },
+    { id: 'home', label: t.navHome, route: { page: 'home' } },
+    { id: 'blog', label: t.navBlog, route: { page: 'blog' } },
+    { id: 'pdf', label: t.navPdf, route: { page: 'pdf' } },
+    { id: 'card-crop', label: t.navCardCrop, route: { page: 'card-crop' } },
+    { id: 'shop-receive', label: t.navShopQr, route: { page: 'shop-receive' } },
+    { id: 'contact', label: t.navContact, route: { page: 'contact' } },
+  ];
+
+  const langOptions: { id: AppLanguage; label: string; title: string }[] = [
+    { id: 'bn', label: 'বাং', title: 'বাংলা' },
+    { id: 'en', label: 'EN', title: 'English' },
+    { id: 'hi', label: 'हि', title: 'हिन्दी' },
   ];
 
   return (
@@ -86,6 +94,28 @@ export const Layout: React.FC<LayoutProps> = ({
           <div className="flex-1" />
 
           <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="Language switcher"
+              className="flex items-center bg-white/12 rounded-[10px] p-0.5 shrink-0"
+            >
+              {langOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.title}
+                  onClick={() => setLang(opt.id)}
+                  className={`px-2 py-1 rounded-[8px] text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    lang === opt.id
+                      ? 'bg-[#ffb347] text-[#3a2a00]'
+                      : 'text-white/85 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -103,7 +133,7 @@ export const Layout: React.FC<LayoutProps> = ({
               onClick={() => onNavigate({ page: 'blog' })}
               className="rounded-[10px] px-3.5 py-2 text-sm font-semibold bg-[#ffb347] text-[#3a2a00] hover:bg-[#ffa733] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              নোটিস বক্স
+              {t.noticeBoxBtn}
             </button>
 
             <button
@@ -111,7 +141,7 @@ export const Layout: React.FC<LayoutProps> = ({
               onClick={() => onNavigate({ page: 'pdf' })}
               className="hidden sm:inline-block rounded-[10px] px-4 py-2 text-sm font-semibold bg-[#f57c00] text-white hover:bg-[#e06d00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              All PDF Tools
+              {t.allPdfToolsBtn}
             </button>
           </div>
         </div>
@@ -140,49 +170,49 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Footer */}
       <footer className="border-t border-[var(--bd)] bg-[var(--card)]/60 py-6 px-4 text-center text-[13px] text-[var(--mut)] print:hidden">
         <div className="max-w-[1180px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div>© 2026 Kaajer Tools — সব অধিকার সংরক্ষিত • Browser-side Utility Hub</div>
-          <div className="flex items-center gap-4">
+          <div>{t.footerRights}</div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
               onClick={() => onNavigate({ page: 'home' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              Home
+              {t.navHome}
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'pdf' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              PDF Tools
+              {t.navPdf}
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'card-crop' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              Card Crop
+              {t.navCardCrop}
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'shop-receive' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              Shop QR
+              {t.navShopQr}
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'blog' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              Blog
+              {t.navBlog}
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'contact' })}
               className="hover:text-[var(--tx)] cursor-pointer"
             >
-              Contact
+              {t.navContact}
             </button>
             <button
               type="button"

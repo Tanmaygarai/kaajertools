@@ -14,6 +14,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -61,6 +62,7 @@ import {
   useSiteConfig,
 } from '../contexts/SiteConfigContext';
 import firestoreRulesText from '../../firestore.rules?raw';
+import { AdminSponsorsTab } from '../components/AdminSponsorsTab';
 
 interface AdminPanelPageProps {
   onBack: () => void;
@@ -73,6 +75,7 @@ type AdminTab =
   | 'blogs'
   | 'presets'
   | 'inbox'
+  | 'sponsors'
   | 'admins';
 
 interface AdminUserRow {
@@ -1100,6 +1103,7 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
       icon: <Inbox className="w-4 h-4" />,
       badge: newSubmissionsCount > 0 ? newSubmissionsCount : undefined,
     },
+    { id: 'sponsors', label: 'Sponsors & Ads', icon: <Megaphone className="w-4 h-4" /> },
     { id: 'admins', label: 'Admins (RBAC)', icon: <Users className="w-4 h-4" /> },
   ];
 
@@ -2989,6 +2993,8 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
               </details>
             </div>
           )}
+
+          {activeTab === 'sponsors' && <AdminSponsorsTab />}
         </section>
       </div>
     </div>
