@@ -39,6 +39,12 @@ import {
   renderXeroxPreviewPair,
   unlockPdfWithPassword,
 } from '../utils/pdfSecurity';
+import {
+  TargetOrientation,
+  TargetPageSize,
+  convertPdfPageSize,
+  createNupPdf,
+} from '../utils/pdfLayout';
 import { PrivacyNote } from '../components/PrivacyNote';
 
 interface PdfToolWorkspaceProps {
@@ -133,6 +139,14 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
   const [unlockPassword, setUnlockPassword] = useState('');
   const [unlockDpi, setUnlockDpi] = useState(180);
   const [showPdfPwd, setShowPdfPwd] = useState(false);
+
+  // Page size & N-up states
+  const [targetSize, setTargetSize] = useState<TargetPageSize>('a4');
+  const [targetOrient, setTargetOrient] = useState<TargetOrientation>('auto');
+  const [layoutMargin, setLayoutMargin] = useState(14);
+  const [layoutBorder, setLayoutBorder] = useState(true);
+  const [nupCount, setNupCount] = useState<2 | 4>(2);
+  const [nupOrient, setNupOrient] = useState<'portrait' | 'landscape'>('landscape');
 
   const resetAll = () => {
     imageFiles.forEach((im) => URL.revokeObjectURL(im.previewUrl));
@@ -278,7 +292,12 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
         setSigPageNum(1);
 
         // Skip thumbnail rendering for tools that render their own preview or do not need thumbnails
-        if (tool.id === 'xerox-pdf' || tool.id === 'protect-pdf') {
+        if (
+          tool.id === 'xerox-pdf' ||
+          tool.id === 'protect-pdf' ||
+          tool.id === 'pdf-page-size' ||
+          tool.id === 'pdf-nup'
+        ) {
           setThumbs([]);
           return;
         }
@@ -596,6 +615,31 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
           const out = await unlockPdfWithPassword(mainPdf.bytes, unlockPassword, unlockDpi);
           downloadBytes(out, `${baseName}-unlocked.pdf`);
           setStatusMsg(`আনলক করা PDF ডাউনলোড হয়েছে (${formatBytes(out.byteLength)})।`);
+          break;
+        }
+
+        case 'pdf-page-size': {
+          const out = await convertPdfPageSize(mainPdf.bytes, {
+            size: targetSize,
+            orientation: targetOrient,
+            marginPt: layoutMargin,
+            drawBorder: layoutBorder,
+          });
+          downloadBytes(out, `${baseName}-${targetSize}.pdf`);
+          setStatusMsg(`PDF সফলভাবে ${targetSize.toUpperCase()} সাইজে রূপান্তরিত হয়েছে (${formatBytes(out.byteLength)})।`);
+          break;
+        }
+
+        case 'pdf-nup': {
+          const out = await createNupPdf(mainPdf.bytes, {
+            perSheet: nupCount,
+            size: targetSize,
+            orientation: nupOrient,
+            marginPt: layoutMargin,
+            drawBorder: layoutBorder,
+          });
+          downloadBytes(out, `${baseName}-${nupCount}in1.pdf`);
+          setStatusMsg(`${nupCount}-in-1 প্রিন্ট লেআউট তৈরি হয়েছে (${formatBytes(out.byteLength)})।`);
           break;
         }
       }
@@ -1553,6 +1597,130 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
               />
               পাসওয়ার্ড দেখান
             </label>
+          </div>
+        )}
+
+        {/* PDF Page Size Converter Options */}
+        {tool.id === 'pdf-page-size' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
+            <div>
+              <label className="block text-xs font-bold mb-1">Target Page Size</label>
+              <select
+                value={targetSize}
+                onChange={(e) => setTargetSize(e.target.value as TargetPageSize)}
+                className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              >
+                <option value="a4">A4 (210 × 297 mm)</option>
+                <option value="legal">Legal (8.5 × 14 in)</option>
+                <option value="letter">Letter (8.5 × 11 in)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Orientation</label>
+              <select
+                value={targetOrient}
+                onChange={(e) => setTargetOrient(e.target.value as TargetOrientation)}
+                className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+              >
+                <option value="auto">Auto (Match original)</option>
+                <option value="portrait">Portrait (লম্বালম্বি)</option>
+                <option value="landscape">Landscape (আড়াআড়ি)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1 tabular-nums">
+                Margin ({layoutMargin} pt)
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={48}
+                value={layoutMargin}
+                onChange={(e) => setLayoutMargin(Number(e.target.value))}
+                className="w-full accent-[#f57c00]"
+              />
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer pb-2">
+              <input
+                type="checkbox"
+                checked={layoutBorder}
+                onChange={(e) => setLayoutBorder(e.target.checked)}
+                className="accent-[#f57c00]"
+              />
+              হালকা বর্ডার দিন
+            </label>
+          </div>
+        )}
+
+        {/* PDF 2-in-1 / 4-in-1 Print Layout Options */}
+        {tool.id === 'pdf-nup' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {([2, 4] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => {
+                    setNupCount(cnt);
+                    setNupOrient(cnt === 2 ? 'landscape' : 'portrait');
+                  }}
+                  className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm font-bold cursor-pointer ${
+                    nupCount === cnt
+                      ? 'bg-[#0f2a5c] text-white'
+                      : 'bg-[var(--bg)] border border-[var(--bd)]'
+                  }`}
+                >
+                  {cnt}-in-1 (প্রতি শিটে {cnt}টি পেজ)
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
+              <div>
+                <label className="block text-xs font-bold mb-1">Sheet Size</label>
+                <select
+                  value={targetSize}
+                  onChange={(e) => setTargetSize(e.target.value as TargetPageSize)}
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                >
+                  <option value="a4">A4 Sheet</option>
+                  <option value="legal">Legal Sheet</option>
+                  <option value="letter">Letter Sheet</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Orientation</label>
+                <select
+                  value={nupOrient}
+                  onChange={(e) => setNupOrient(e.target.value as 'portrait' | 'landscape')}
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                >
+                  <option value="landscape">Landscape (আড়াআড়ি)</option>
+                  <option value="portrait">Portrait (লম্বালম্বি)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1 tabular-nums">
+                  Margin ({layoutMargin} pt)
+                </label>
+                <input
+                  type="range"
+                  min={8}
+                  max={40}
+                  value={layoutMargin}
+                  onChange={(e) => setLayoutMargin(Number(e.target.value))}
+                  className="w-full accent-[#f57c00]"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer pb-2">
+                <input
+                  type="checkbox"
+                  checked={layoutBorder}
+                  onChange={(e) => setLayoutBorder(e.target.checked)}
+                  className="accent-[#f57c00]"
+                />
+                কাটিং/পেজ বর্ডার
+              </label>
+            </div>
           </div>
         )}
 

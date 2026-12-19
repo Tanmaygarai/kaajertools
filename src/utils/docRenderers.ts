@@ -1,6 +1,9 @@
+import QRCode from 'qrcode';
+
 export interface InvoiceItem {
   id: string;
   description: string;
+  hsn?: string;
   qty: number;
   rate: number;
 }
@@ -9,6 +12,10 @@ export interface InvoiceData {
   businessName: string;
   businessAddress: string;
   businessPhone: string;
+  gstin?: string;
+  showHsn?: boolean;
+  upiId?: string;
+  upiName?: string;
   invoiceNo: string;
   date: string;
   customerName: string;
@@ -134,7 +141,10 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.font = '400 22px "Hind Siliguri", sans-serif';
   ctx.fillStyle = '#dbeafe';
   ctx.fillText(data.businessAddress, 70, 140);
-  ctx.fillText(`Phone: ${data.businessPhone}`, 70, 178);
+  const subContact = data.gstin?.trim()
+    ? `Phone: ${data.businessPhone}  •  GSTIN: ${data.gstin.trim()}`
+    : `Phone: ${data.businessPhone}`;
+  ctx.fillText(subContact, 70, 178);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffb347';
@@ -164,6 +174,7 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.fillText(`${data.customerAddress} • Ph: ${data.customerPhone}`, 95, 386);
 
   // Table header
+  const showHsn = Boolean(data.showHsn);
   let y = 460;
   ctx.fillStyle = '#0f2a5c';
   ctx.fillRect(70, y, W - 140, 56);
@@ -172,6 +183,9 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.fillText('#', 90, y + 36);
   ctx.fillText('Item Description / বিবরণ', 145, y + 36);
   ctx.textAlign = 'right';
+  if (showHsn) {
+    ctx.fillText('HSN/SAC', 725, y + 36);
+  }
   ctx.fillText('Qty', 820, y + 36);
   ctx.fillText('Rate', 980, y + 36);
   ctx.fillText('Amount', W - 90, y + 36);
@@ -195,8 +209,15 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     ctx.fillStyle = '#12263a';
     ctx.font = '400 22px "Hind Siliguri", sans-serif';
     ctx.fillText(`${idx + 1}`, 90, y + 35);
-    ctx.fillText(item.description.slice(0, 44), 145, y + 35);
+    ctx.fillText(item.description.slice(0, showHsn ? 34 : 44), 145, y + 35);
     ctx.textAlign = 'right';
+    if (showHsn) {
+      ctx.font = '400 19px "Hind Siliguri", sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText((item.hsn || '—').slice(0, 10), 725, y + 35);
+      ctx.font = '400 22px "Hind Siliguri", sans-serif';
+      ctx.fillStyle = '#12263a';
+    }
     ctx.fillText(`${item.qty}`, 820, y + 35);
     ctx.fillText(`${data.currency}${item.rate.toFixed(2)}`, 980, y + 35);
     ctx.font = '600 22px "Hind Siliguri", sans-serif';
@@ -247,6 +268,40 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   wrapLines(ctx, data.notes, 600).forEach((ln, i) => {
     ctx.fillText(ln, 70, y + 74 + i * 28);
   });
+
+  // Optional UPI QR code for instant bill payment
+  const upiId = data.upiId?.trim();
+  if (upiId) {
+    try {
+      const pn = encodeURIComponent(data.upiName?.trim() || data.businessName || 'Shop');
+      const am = grandTotal > 0 ? `&am=${grandTotal.toFixed(2)}` : '';
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${pn}${am}&cu=INR&tn=${encodeURIComponent(`Bill ${data.invoiceNo}`)}`;
+      const qrDataUrl = await QRCode.toDataURL(upiUrl, { width: 220, margin: 1 });
+      const qrImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = qrDataUrl;
+      });
+      const qrY = Math.max(y + 185, H - 310);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(70, qrY, 210, 230);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(70, qrY, 210, 230);
+      ctx.drawImage(qrImg, 90, qrY + 14, 170, 170);
+      ctx.fillStyle = '#0f2a5c';
+      ctx.font = '700 18px "Hind Siliguri", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Scan & Pay (UPI)', 175, qrY + 204);
+      ctx.font = '400 13px "Hind Siliguri", sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText(upiId.slice(0, 28), 175, qrY + 222);
+      ctx.textAlign = 'left';
+    } catch {
+      // skip QR if invalid
+    }
+  }
 
   ctx.strokeStyle = '#94a3b8';
   ctx.beginPath();

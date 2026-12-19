@@ -17,7 +17,14 @@ export type RouteView =
   | { page: 'qr-studio' }
   | { page: 'typing-test' }
   | { page: 'calculators' }
-  | { page: 'poster-maker' };
+  | { page: 'poster-maker' }
+  | { page: 'exam-tools' }
+  | { page: 'print-studio' }
+  | { page: 'batch-images' }
+  | { page: 'ocr-tool' }
+  | { page: 'finance-units' }
+  | { page: 'cash-book' }
+  | { page: 'shop-kit' };
 
 export type ToolGroup = 'premium' | 'free' | 'pdf';
 

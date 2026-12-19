@@ -21,6 +21,13 @@ import { QrStudioPage } from './pages/QrStudioPage';
 import { TypingTestPage } from './pages/TypingTestPage';
 import { CalculatorHubPage } from './pages/CalculatorHubPage';
 import { PosterMakerPage } from './pages/PosterMakerPage';
+import { ExamToolsPage } from './pages/ExamToolsPage';
+import { PrintStudioPage } from './pages/PrintStudioPage';
+import { BatchImagePage } from './pages/BatchImagePage';
+import { OcrToolPage } from './pages/OcrToolPage';
+import { FinanceUnitPage } from './pages/FinanceUnitPage';
+import { CashBookPage } from './pages/CashBookPage';
+import { ShopKitPage } from './pages/ShopKitPage';
 import { CARD_TYPES_CONFIG, CardTypeId } from './config/cardTypesConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SiteConfigProvider } from './contexts/SiteConfigContext';
@@ -77,6 +84,20 @@ function routeToHash(route: RouteView): string {
       return '#calculators';
     case 'poster-maker':
       return '#poster-maker';
+    case 'exam-tools':
+      return '#exam-tools';
+    case 'print-studio':
+      return '#print-studio';
+    case 'batch-images':
+      return '#batch-images';
+    case 'ocr-tool':
+      return '#ocr-tool';
+    case 'finance-units':
+      return '#finance-units';
+    case 'cash-book':
+      return '#cash-book';
+    case 'shop-kit':
+      return '#shop-kit';
   }
 }
 
@@ -126,6 +147,13 @@ function hashToRoute(hash: string): RouteView {
   if (clean === 'typing-test') return { page: 'typing-test' };
   if (clean === 'calculators') return { page: 'calculators' };
   if (clean === 'poster-maker') return { page: 'poster-maker' };
+  if (clean === 'exam-tools') return { page: 'exam-tools' };
+  if (clean === 'print-studio') return { page: 'print-studio' };
+  if (clean === 'batch-images') return { page: 'batch-images' };
+  if (clean === 'ocr-tool') return { page: 'ocr-tool' };
+  if (clean === 'finance-units') return { page: 'finance-units' };
+  if (clean === 'cash-book') return { page: 'cash-book' };
+  if (clean === 'shop-kit') return { page: 'shop-kit' };
   return { page: 'home' };
 }
 
@@ -317,6 +345,34 @@ function App() {
 
       {route.page === 'poster-maker' && (
         <PosterMakerPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'exam-tools' && (
+        <ExamToolsPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'print-studio' && (
+        <PrintStudioPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'batch-images' && (
+        <BatchImagePage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'ocr-tool' && (
+        <OcrToolPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'finance-units' && (
+        <FinanceUnitPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'cash-book' && (
+        <CashBookPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'shop-kit' && (
+        <ShopKitPage onBack={() => navigate({ page: 'home' })} />
       )}
     </Layout>
   );

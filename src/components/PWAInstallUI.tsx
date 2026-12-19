@@ -1,6 +1,37 @@
-import React, { useState } from 'react';
-import { Download, Share, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, Share, WifiOff, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+
+export const OfflineStatusBanner: React.FC = () => {
+  const [isOffline, setIsOffline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => setIsOffline(false);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
+  if (!isOffline) return null;
+
+  return (
+    <div
+      role="status"
+      className="bg-amber-500/15 border-b border-amber-500/35 px-4 py-2 text-center text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-2 print:hidden"
+    >
+      <WifiOff className="w-4 h-4 shrink-0" />
+      <span>
+        আপনি এখন অফলাইনে আছেন — PDF, ফটো, ক্যালকুলেটর ও ক্যাশ বুক টুলগুলো ইন্টারনেট ছাড়াই কাজ করবে।
+      </span>
+    </div>
+  );
+};
 
 export const HeaderPWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOSSafari, install } = usePWAInstall();
@@ -13,6 +44,7 @@ export const HeaderPWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
+        title="ফোনে বা কম্পিউটারে অ্যাপ হিসেবে ইনস্টল করুন (Offline-ready)"
         className="inline-flex items-center gap-1.5 rounded-[10px] px-3 py-2 text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="w-3.5 h-3.5 text-[#ffb347]" />
@@ -70,10 +102,10 @@ export const MobilePWAInstallBanner: React.FC = () => {
   return (
     <div className="sm:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[16px] bg-[#0f2a5c] text-white border border-[#f57c00] p-3.5 shadow-xl flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-xs font-bold text-[#ffb347]">Install Kaajer Tools App</div>
+        <div className="text-xs font-bold text-[#ffb347]">Install Kaajer Tools App (Offline)</div>
         <div className="text-[11px] text-white/90 truncate">
           {isInstallable
-            ? 'Works offline & opens fast from your home screen'
+            ? 'অফলাইনেও চলবে ও হোম স্ক্রিন থেকে দ্রুত খুলবে'
             : 'Tap Share, then Add to Home Screen'}
         </div>
       </div>

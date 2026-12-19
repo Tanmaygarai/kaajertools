@@ -201,7 +201,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {searchResults.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
               {searchResults.map((tool, index) => renderAnyToolCard(tool, index))}
             </div>
           ) : (
@@ -294,7 +294,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           background: 'linear-gradient(120deg, #0f2a5c, #1e4fa3 60%, #d9730d)',
         }}
       >
-        <div className="max-w-3xl">
+        <div className="max-w-4xl">
           <h1 className="text-[32px] sm:text-[44px] font-bold leading-[1.15] m-0 mb-3">
             {siteConfig.heroTitle}
             <span className="block text-[#ffb347]">{siteConfig.heroHighlight}</span>
@@ -356,7 +356,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               Clear
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3.5">
             {favoriteTools.map((tool, index) => renderAnyToolCard(tool, index))}
           </div>
         </section>
@@ -379,7 +379,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               Clear
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3.5">
             {recentTools.map((tool, index) => renderAnyToolCard(tool, index + 1))}
           </div>
         </section>
@@ -442,7 +442,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
           {premiumTools.map((tool, index) => (
             <GradientToolCard
               key={tool.id}
@@ -470,7 +470,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
           {freeTools.map((tool, index) => (
             <GradientToolCard
               key={tool.id}
@@ -540,7 +540,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             এই বিভাগে এখনো কোনো পোস্ট নেই।
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
             {latestPosts.map((post) => (
               <BlogCard
                 key={post.id}

@@ -1,7 +1,11 @@
 import React from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { RouteView } from '../types/tools';
-import { HeaderPWAInstallButton, MobilePWAInstallBanner } from './PWAInstallUI';
+import {
+  HeaderPWAInstallButton,
+  MobilePWAInstallBanner,
+  OfflineStatusBanner,
+} from './PWAInstallUI';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
 import { AppLanguage, useLanguage } from '../contexts/LanguageContext';
 
@@ -57,8 +61,8 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--tx)]">
       {/* Sticky Navy Header */}
-      <header className="sticky top-0 z-30 bg-[#0f2a5c] text-white px-4 md:px-6 py-2.5 shadow-sm print:hidden">
-        <div className="max-w-[1180px] mx-auto flex flex-wrap items-center gap-3 md:gap-5">
+      <header className="sticky top-0 z-30 bg-[#0f2a5c] text-white px-4 sm:px-6 lg:px-8 py-2.5 shadow-sm print:hidden">
+        <div className="w-full flex flex-wrap items-center gap-3 md:gap-5">
           <button
             type="button"
             onClick={() => onNavigate({ page: 'home' })}
@@ -162,14 +166,16 @@ export const Layout: React.FC<LayoutProps> = ({
         </div>
       )}
 
+      <OfflineStatusBanner />
+
       {/* Main Container */}
-      <main className="flex-1 w-full max-w-[1180px] mx-auto px-4 pt-5 pb-12">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-5 pb-12">
         {children}
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[var(--bd)] bg-[var(--card)]/60 py-6 px-4 text-center text-[13px] text-[var(--mut)] print:hidden">
-        <div className="max-w-[1180px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="border-t border-[var(--bd)] bg-[var(--card)]/60 py-6 px-4 sm:px-6 lg:px-8 text-center text-[13px] text-[var(--mut)] print:hidden">
+        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
           <div>{t.footerRights}</div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button

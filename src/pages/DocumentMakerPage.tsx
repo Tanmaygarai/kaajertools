@@ -43,6 +43,10 @@ export const DocumentMakerPage: React.FC<DocumentMakerPageProps> = ({
     businessName: 'কাজের এন্টারপ্রাইজ / Kaajer Enterprise',
     businessAddress: 'College Street, Kolkata - 700073',
     businessPhone: '90000 00000',
+    gstin: '',
+    showHsn: false,
+    upiId: '',
+    upiName: '',
     invoiceNo: 'INV-2026-101',
     date: '2026-11-23',
     customerName: 'অনির্বাণ সেন / Anirban Sen',
@@ -53,8 +57,8 @@ export const DocumentMakerPage: React.FC<DocumentMakerPageProps> = ({
     discount: 0,
     notes: 'ধন্যবাদ! ভবিষ্যতে আবার আসবেন। Goods once sold will not be returned.',
     items: [
-      { id: '1', description: 'ডকুমেন্ট প্রিন্টিং ও লেমিনেশন', qty: 4, rate: 50 },
-      { id: '2', description: 'পাসপোর্ট ফটো শিট (A4)', qty: 2, rate: 80 },
+      { id: '1', description: 'ডকুমেন্ট প্রিন্টিং ও লেমিনেশন', hsn: '9989', qty: 4, rate: 50 },
+      { id: '2', description: 'পাসপোর্ট ফটো শিট (A4)', hsn: '9983', qty: 2, rate: 80 },
     ],
   });
 
@@ -306,6 +310,27 @@ export const DocumentMakerPage: React.FC<DocumentMakerPageProps> = ({
                     value={invoice.customerPhone}
                     onChange={(e) => setInvoice({ ...invoice, customerPhone: e.target.value })}
                   />
+                  <input
+                    className="px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-sm"
+                    placeholder="GSTIN (Optional)"
+                    value={invoice.gstin || ''}
+                    onChange={(e) => setInvoice({ ...invoice, gstin: e.target.value })}
+                  />
+                  <input
+                    className="px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-sm"
+                    placeholder="UPI ID for QR (e.g. shop@upi)"
+                    value={invoice.upiId || ''}
+                    onChange={(e) => setInvoice({ ...invoice, upiId: e.target.value })}
+                  />
+                  <label className="sm:col-span-2 inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(invoice.showHsn)}
+                      onChange={(e) => setInvoice({ ...invoice, showHsn: e.target.checked })}
+                      className="accent-[#f57c00]"
+                    />
+                    HSN/SAC কলাম দেখান (GST ইনভয়েসের জন্য)
+                  </label>
                 </div>
 
                 {/* Line Items */}
@@ -331,7 +356,7 @@ export const DocumentMakerPage: React.FC<DocumentMakerPageProps> = ({
                   {invoice.items.map((item, idx) => (
                     <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
                       <input
-                        className="col-span-6 px-2.5 py-1.5 rounded-lg border border-[var(--bd)] bg-[var(--bg)] text-xs"
+                        className={`${invoice.showHsn ? 'col-span-4' : 'col-span-6'} px-2.5 py-1.5 rounded-lg border border-[var(--bd)] bg-[var(--bg)] text-xs`}
                         value={item.description}
                         onChange={(e) => {
                           const next = [...invoice.items];
@@ -339,6 +364,18 @@ export const DocumentMakerPage: React.FC<DocumentMakerPageProps> = ({
                           setInvoice({ ...invoice, items: next });
                         }}
                       />
+                      {invoice.showHsn && (
+                        <input
+                          placeholder="HSN"
+                          className="col-span-2 px-2 py-1.5 rounded-lg border border-[var(--bd)] bg-[var(--bg)] text-xs"
+                          value={item.hsn || ''}
+                          onChange={(e) => {
+                            const next = [...invoice.items];
+                            next[idx] = { ...item, hsn: e.target.value };
+                            setInvoice({ ...invoice, items: next });
+                          }}
+                        />
+                      )}
                       <input
                         type="number"
                         min={1}
