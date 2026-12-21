@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import JSZip from 'jszip';
-import { ArrowLeft, Download, Loader2, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Download, Eye, Loader2, Trash2, Upload } from 'lucide-react';
 import { downloadBlob, formatBytes } from '../utils/download';
 import { PrivacyNote } from '../components/PrivacyNote';
 
@@ -25,6 +25,63 @@ export const BatchImagePage: React.FC<BatchImagePageProps> = ({ onBack }) => {
   const [renameAll, setRenameAll] = useState(true);
   const [busy, setBusy] = useState(false);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
+  const [samplePreview, setSamplePreview] = useState<{
+    beforeUrl: string;
+    afterUrl: string;
+    origSize: number;
+    newSize: number;
+    newDims: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const first = items[0];
+    if (!first) {
+      setSamplePreview(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = first.origUrl;
+        });
+        if (cancelled) return;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const cw = Math.max(1, Math.round(img.width * scale));
+        const ch = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d')!;
+        if (format === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+        }
+        ctx.drawImage(img, 0, 0, cw, ch);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, format, quality / 100)
+        );
+        if (!cancelled && blob) {
+          setSamplePreview({
+            beforeUrl: first.origUrl,
+            afterUrl: canvas.toDataURL(format, quality / 100),
+            origSize: first.file.size,
+            newSize: blob.size,
+            newDims: `${cw}×${ch} px`,
+          });
+        }
+      } catch {
+        if (!cancelled) setSamplePreview(null);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [items, maxWidth, format, quality]);
 
   const extFor = (mime: string) =>
     mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -264,6 +321,30 @@ export const BatchImagePage: React.FC<BatchImagePageProps> = ({ onBack }) => {
         {doneMsg && (
           <div className="rounded-xl px-4 py-3 text-sm font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
             ✓ {doneMsg}
+          </div>
+        )}
+
+        {samplePreview && (
+          <div className="rounded-2xl border border-[var(--bd)] bg-[var(--bg)] p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--mut)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-[#f57c00]" />
+                লাইভ প্রিভিউ (১ম ছবি — Before vs After)
+              </span>
+              <span className="tabular-nums">
+                {formatBytes(samplePreview.origSize)} → {formatBytes(samplePreview.newSize)} • {samplePreview.newDims}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-[var(--bd)] bg-[var(--card)] p-2 text-center space-y-1">
+                <div className="text-[11px] font-semibold text-[var(--mut)]">Before (Original)</div>
+                <img src={samplePreview.beforeUrl} alt="Original sample" className="max-h-56 mx-auto rounded object-contain bg-white" />
+              </div>
+              <div className="rounded-xl border border-[var(--bd)] bg-[var(--card)] p-2 text-center space-y-1">
+                <div className="text-[11px] font-semibold text-[#f57c00]">After (Estimated Output)</div>
+                <img src={samplePreview.afterUrl} alt="Processed sample" className="max-h-56 mx-auto rounded object-contain bg-white" />
+              </div>
+            </div>
           </div>
         )}
 

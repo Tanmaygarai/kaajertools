@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import JSZip from 'jszip';
+import { PDFDocument } from 'pdf-lib';
 import {
   ArrowDown,
   ArrowLeft,
@@ -45,6 +46,7 @@ import {
   convertPdfPageSize,
   createNupPdf,
 } from '../utils/pdfLayout';
+import { PdfLivePreview } from '../components/PdfLivePreview';
 import { PrivacyNote } from '../components/PrivacyNote';
 
 interface PdfToolWorkspaceProps {
@@ -148,6 +150,14 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
   const [nupCount, setNupCount] = useState<2 | 4>(2);
   const [nupOrient, setNupOrient] = useState<'portrait' | 'landscape'>('landscape');
 
+  // Metadata Editor states
+  const [metaTitle, setMetaTitle] = useState('');
+  const [metaAuthor, setMetaAuthor] = useState('');
+  const [metaSubject, setMetaSubject] = useState('');
+  const [metaKeywords, setMetaKeywords] = useState('');
+  const [metaCreator, setMetaCreator] = useState('');
+  const [metaProducer, setMetaProducer] = useState('');
+
   const resetAll = () => {
     imageFiles.forEach((im) => URL.revokeObjectURL(im.previewUrl));
     setPdfFiles([]);
@@ -160,6 +170,12 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
     setPdfPassword('');
     setPdfPasswordConfirm('');
     setUnlockPassword('');
+    setMetaTitle('');
+    setMetaAuthor('');
+    setMetaSubject('');
+    setMetaKeywords('');
+    setMetaCreator('');
+    setMetaProducer('');
     setError(null);
     setStatusMsg(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -290,6 +306,24 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
         setRangeInput(pageCount > 1 ? `1-${Math.min(2, pageCount)}` : '1');
         setSelectedPages([]);
         setSigPageNum(1);
+
+        // Read existing metadata when opening PDF Metadata Editor
+        if (tool.id === 'pdf-metadata') {
+          try {
+            const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+            setMetaTitle(doc.getTitle() || '');
+            setMetaAuthor(doc.getAuthor() || '');
+            setMetaSubject(doc.getSubject() || '');
+            setMetaKeywords(doc.getKeywords() || '');
+            setMetaCreator(doc.getCreator() || '');
+            setMetaProducer(doc.getProducer() || '');
+            setStatusMsg('PDF মেটাডেটা লোড হয়েছে। পরিবর্তন করুন অথবা "সব মুছে ফেলুন" বাটনে ক্লিক করুন।');
+          } catch {
+            setStatusMsg('PDF লোড হয়েছে। নতুন মেটাডেটা লিখে সেভ করুন।');
+          }
+          setThumbs([]);
+          return;
+        }
 
         // Skip thumbnail rendering for tools that render their own preview or do not need thumbnails
         if (
@@ -640,6 +674,24 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
           });
           downloadBytes(out, `${baseName}-${nupCount}in1.pdf`);
           setStatusMsg(`${nupCount}-in-1 প্রিন্ট লেআউট তৈরি হয়েছে (${formatBytes(out.byteLength)})।`);
+          break;
+        }
+
+        case 'pdf-metadata': {
+          const doc = await PDFDocument.load(mainPdf.bytes, { ignoreEncryption: true });
+          doc.setTitle(metaTitle.trim());
+          doc.setAuthor(metaAuthor.trim());
+          doc.setSubject(metaSubject.trim());
+          const kwList = metaKeywords
+            .split(',')
+            .map((k) => k.trim())
+            .filter(Boolean);
+          doc.setKeywords(kwList);
+          doc.setCreator(metaCreator.trim());
+          doc.setProducer(metaProducer.trim());
+          const out = await doc.save();
+          downloadBytes(out, `${baseName}-meta.pdf`);
+          setStatusMsg(`আপডেট করা মেটাডেটা সহ PDF ডাউনলোড হয়েছে (${formatBytes(out.byteLength)})।`);
           break;
         }
       }
@@ -1723,6 +1775,141 @@ export const PdfToolWorkspace: React.FC<PdfToolWorkspaceProps> = ({ toolId, onBa
             </div>
           </div>
         )}
+
+        {/* PDF Metadata Editor Options */}
+        {tool.id === 'pdf-metadata' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[var(--mut)]">
+                PDF Properties এডিট করুন বা ফাঁকা রেখে ব্যক্তিগত তথ্য মুছে ফেলুন
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMetaTitle('');
+                  setMetaAuthor('');
+                  setMetaSubject('');
+                  setMetaKeywords('');
+                  setMetaCreator('');
+                  setMetaProducer('');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-bold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                সব মুছে ফেলুন (Wipe Metadata)
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1">Title</label>
+                <input
+                  type="text"
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  placeholder="Document title"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Author</label>
+                <input
+                  type="text"
+                  value={metaAuthor}
+                  onChange={(e) => setMetaAuthor(e.target.value)}
+                  placeholder="Author name"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Subject</label>
+                <input
+                  type="text"
+                  value={metaSubject}
+                  onChange={(e) => setMetaSubject(e.target.value)}
+                  placeholder="Subject / Topic"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Keywords (comma separated)</label>
+                <input
+                  type="text"
+                  value={metaKeywords}
+                  onChange={(e) => setMetaKeywords(e.target.value)}
+                  placeholder="resume, form, 2026"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Creator</label>
+                <input
+                  type="text"
+                  value={metaCreator}
+                  onChange={(e) => setMetaCreator(e.target.value)}
+                  placeholder="Application / Creator"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Producer</label>
+                <input
+                  type="text"
+                  value={metaProducer}
+                  onChange={(e) => setMetaProducer(e.target.value)}
+                  placeholder="PDF Producer"
+                  className="w-full px-3 py-2 rounded-[10px] border border-[var(--bd)] bg-[var(--card)] text-sm"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Live Output Preview for PDF tools */}
+        <PdfLivePreview
+          toolId={tool.id}
+          pdfFiles={pdfFiles}
+          imageFiles={imageFiles}
+          thumbs={thumbs}
+          wmText={wmText}
+          wmOpacity={wmOpacity}
+          wmSize={wmSize}
+          wmRotation={wmRotation}
+          wmColor={wmColor}
+          pageNumPosition={pageNumPosition}
+          pageNumStart={pageNumStart}
+          pageNumFormat={pageNumFormat}
+          pageNumSize={pageNumSize}
+          cropTop={cropTop}
+          cropRight={cropRight}
+          cropBottom={cropBottom}
+          cropLeft={cropLeft}
+          rotateAngle={rotateAngle}
+          sigMode={sigMode}
+          sigTyped={sigTyped}
+          sigPos={sigPos}
+          sigPageNum={sigPageNum}
+          imgPdfSize={imgPdfSize}
+          imgPdfOrient={imgPdfOrient}
+          imgPdfMargin={imgPdfMargin}
+          targetSize={targetSize}
+          targetOrient={targetOrient}
+          layoutMargin={layoutMargin}
+          layoutBorder={layoutBorder}
+          nupCount={nupCount}
+          nupOrient={nupOrient}
+          compressLevel={compressLevel}
+          splitMode={splitMode}
+          rangeInput={rangeInput}
+          chunkSize={chunkSize}
+          pdfPassword={pdfPassword}
+          unlockDpi={unlockDpi}
+          metaTitle={metaTitle}
+          metaAuthor={metaAuthor}
+          metaSubject={metaSubject}
+          metaKeywords={metaKeywords}
+          metaCreator={metaCreator}
+          metaProducer={metaProducer}
+        />
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 pt-1">

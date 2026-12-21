@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Search, Sun } from 'lucide-react';
 import { RouteView } from '../types/tools';
 import {
   HeaderPWAInstallButton,
@@ -14,6 +14,7 @@ interface LayoutProps {
   onNavigate: (route: RouteView) => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  onOpenQuickDrawer?: () => void;
   children: React.ReactNode;
 }
 
@@ -22,6 +23,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onNavigate,
   isDark,
   onToggleTheme,
+  onOpenQuickDrawer,
   children,
 }) => {
   const { siteConfig } = useSiteConfig();
@@ -119,6 +121,18 @@ export const Layout: React.FC<LayoutProps> = ({
                 </button>
               ))}
             </div>
+
+            {onOpenQuickDrawer && (
+              <button
+                type="button"
+                onClick={onOpenQuickDrawer}
+                aria-label="Quick Search Tools (Ctrl+K)"
+                title="Quick Search & Backup (Ctrl+K)"
+                className="w-9 h-9 rounded-[10px] bg-white/12 hover:bg-white/20 text-white grid place-items-center transition-colors cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -220,6 +234,15 @@ export const Layout: React.FC<LayoutProps> = ({
             >
               {t.navContact}
             </button>
+            {onOpenQuickDrawer && (
+              <button
+                type="button"
+                onClick={onOpenQuickDrawer}
+                className="hover:text-[var(--tx)] cursor-pointer"
+              >
+                Backup
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onNavigate({ page: 'admin' })}

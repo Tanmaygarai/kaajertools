@@ -28,9 +28,15 @@ import { OcrToolPage } from './pages/OcrToolPage';
 import { FinanceUnitPage } from './pages/FinanceUnitPage';
 import { CashBookPage } from './pages/CashBookPage';
 import { ShopKitPage } from './pages/ShopKitPage';
+import { TextStudioPage } from './pages/TextStudioPage';
+import { ScanToPdfPage } from './pages/ScanToPdfPage';
+import { DateToolsPage } from './pages/DateToolsPage';
+import { BarcodeLabelPage } from './pages/BarcodeLabelPage';
+import { SecurityDpiPage } from './pages/SecurityDpiPage';
+import { QuickToolsDrawer } from './components/QuickToolsDrawer';
 import { CARD_TYPES_CONFIG, CardTypeId } from './config/cardTypesConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SiteConfigProvider } from './contexts/SiteConfigContext';
+import { SiteConfigProvider, useSiteConfig } from './contexts/SiteConfigContext';
 import { LanguageProvider } from './contexts/LanguageContext';
 import {
   clearFavoriteTools,
@@ -98,6 +104,16 @@ function routeToHash(route: RouteView): string {
       return '#cash-book';
     case 'shop-kit':
       return '#shop-kit';
+    case 'text-studio':
+      return '#text-studio';
+    case 'scan-to-pdf':
+      return '#scan-to-pdf';
+    case 'date-tools':
+      return '#date-tools';
+    case 'barcode-labels':
+      return '#barcode-labels';
+    case 'dev-utils':
+      return '#dev-utils';
   }
 }
 
@@ -154,13 +170,31 @@ function hashToRoute(hash: string): RouteView {
   if (clean === 'finance-units') return { page: 'finance-units' };
   if (clean === 'cash-book') return { page: 'cash-book' };
   if (clean === 'shop-kit') return { page: 'shop-kit' };
+  if (clean === 'text-studio') return { page: 'text-studio' };
+  if (clean === 'scan-to-pdf') return { page: 'scan-to-pdf' };
+  if (clean === 'date-tools') return { page: 'date-tools' };
+  if (clean === 'barcode-labels') return { page: 'barcode-labels' };
+  if (clean === 'dev-utils') return { page: 'dev-utils' };
   return { page: 'home' };
 }
 
 function App() {
+  const { tools } = useSiteConfig();
   const [route, setRoute] = useState<RouteView>(() => hashToRoute(window.location.hash));
   const [recentIds, setRecentIds] = useState<string[]>(() => getRecentToolIds());
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteToolIds());
+  const [quickOpen, setQuickOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -226,6 +260,7 @@ function App() {
       onNavigate={navigate}
       isDark={isDark}
       onToggleTheme={() => setIsDark((d) => !d)}
+      onOpenQuickDrawer={() => setQuickOpen(true)}
     >
       {route.page === 'home' && (
         <HomePage
@@ -374,6 +409,36 @@ function App() {
       {route.page === 'shop-kit' && (
         <ShopKitPage onBack={() => navigate({ page: 'home' })} />
       )}
+
+      {route.page === 'text-studio' && (
+        <TextStudioPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'scan-to-pdf' && (
+        <ScanToPdfPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'date-tools' && (
+        <DateToolsPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'barcode-labels' && (
+        <BarcodeLabelPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'dev-utils' && (
+        <SecurityDpiPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      <QuickToolsDrawer
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        tools={tools}
+        onSelectTool={(tool) => {
+          setQuickOpen(false);
+          handleSelectTool(tool);
+        }}
+      />
     </Layout>
   );
 }

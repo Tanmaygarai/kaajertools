@@ -24,7 +24,12 @@ export type RouteView =
   | { page: 'ocr-tool' }
   | { page: 'finance-units' }
   | { page: 'cash-book' }
-  | { page: 'shop-kit' };
+  | { page: 'shop-kit' }
+  | { page: 'text-studio' }
+  | { page: 'scan-to-pdf' }
+  | { page: 'date-tools' }
+  | { page: 'barcode-labels' }
+  | { page: 'dev-utils' };
 
 export type ToolGroup = 'premium' | 'free' | 'pdf';
 
