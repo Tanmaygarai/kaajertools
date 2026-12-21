@@ -8,6 +8,7 @@ import {
 } from './PWAInstallUI';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
 import { AppLanguage, useLanguage } from '../contexts/LanguageContext';
+import { GlobalAmbientBackdrop } from './GlobalAmbientBackdrop';
 
 interface LayoutProps {
   currentRoute: RouteView;
@@ -61,7 +62,10 @@ export const Layout: React.FC<LayoutProps> = ({
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--tx)]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--tx)] relative">
+      {/* Full-Page Auto-Changing Ambient Animation */}
+      <GlobalAmbientBackdrop />
+
       {/* Sticky Navy Header */}
       <header className="sticky top-0 z-30 bg-[#0f2a5c] text-white px-4 sm:px-6 lg:px-8 py-2.5 shadow-sm print:hidden">
         <div className="w-full flex flex-wrap items-center gap-3 md:gap-5">

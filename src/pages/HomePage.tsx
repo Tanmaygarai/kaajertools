@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, MessageSquarePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { Clock, MessageSquarePlus, Sparkles, Star, Trash2 } from 'lucide-react';
 import { BlogPostType, RouteView, ToolItem } from '../types/tools';
 import { GradientToolCard, PdfToolCard } from '../components/ToolCard';
 import { BlogCard } from '../components/BlogCard';
 import { SponsorBanner } from '../components/SponsorBanner';
+import { AnimatedSearchBar } from '../components/AnimatedSearchBar';
 import { useSiteConfig } from '../contexts/SiteConfigContext';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -34,11 +35,58 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [suggestSubmitted, setSuggestSubmitted] = useState(false);
 
   const { siteConfig, tools, blogPosts, submitFeedbackOrContact } = useSiteConfig();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [suggestSubmitting, setSuggestSubmitting] = useState(false);
   const [suggestSavedCloud, setSuggestSavedCloud] = useState(false);
 
   const [blogFilter, setBlogFilter] = useState<'all' | BlogPostType>('all');
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('kaajer-recent-searches-v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((s): s is string => typeof s === 'string').slice(0, 6);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [];
+  });
+
+  const saveRecentSearch = (query: string) => {
+    const clean = query.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      try {
+        window.localStorage.setItem('kaajer-recent-searches-v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const removeRecentSearch = (query: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((item) => item !== query);
+      try {
+        window.localStorage.setItem('kaajer-recent-searches-v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      window.localStorage.removeItem('kaajer-recent-searches-v1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const NEW_BATCH_IDS = [
     'barcode-scanner',
@@ -138,14 +186,20 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
-  const renderAnyToolCard = (tool: ToolItem, index: number) => {
+  const renderAnyToolCard = (tool: ToolItem, index: number, fromSearch = false) => {
     const isFav = favoriteIds.includes(tool.id);
+    const handleOpen = (selected: ToolItem) => {
+      if (fromSearch && searchQuery.trim()) {
+        saveRecentSearch(searchQuery.trim());
+      }
+      onSelectTool(selected);
+    };
     if (tool.group === 'pdf') {
       return (
         <PdfToolCard
           key={tool.id}
           tool={tool}
-          onSelect={onSelectTool}
+          onSelect={handleOpen}
           isFavorite={isFav}
           onToggleFavorite={onToggleFavorite}
         />
@@ -156,7 +210,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         key={tool.id}
         tool={tool}
         index={index}
-        onSelect={onSelectTool}
+        onSelect={handleOpen}
         isFavorite={isFav}
         onToggleFavorite={onToggleFavorite}
       />
@@ -167,42 +221,23 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Global Instant Search Bar at Top of Home */}
-      <section className="bg-[var(--card)] border border-[var(--bd)] rounded-[20px] p-3.5 sm:p-4 shadow-sm">
-        <div className="relative flex items-center">
-          <Search className="w-5 h-5 text-[#f57c00] absolute left-3.5 pointer-events-none" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setSuggestSubmitted(false);
-            }}
-            placeholder={t.searchPlaceholder}
-            aria-label="Search all tools"
-            className="w-full pl-11 pr-20 py-3 rounded-[14px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] text-sm sm:text-base focus:outline-none focus:border-[#f57c00]"
-          />
-          {isSearching ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-500/15 hover:bg-slate-500/25 text-[var(--tx)] cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              Clear
-            </button>
-          ) : (
-            <kbd
-              title="Press / to search"
-              className="hidden sm:inline-flex items-center justify-center absolute right-3.5 px-2 py-0.5 text-xs font-bold text-[var(--mut)] bg-[var(--card)] border border-[var(--bd)] rounded-md pointer-events-none"
-            >
-              /
-            </kbd>
-          )}
-        </div>
-      </section>
+      {/* Global Animated Instant Search Bar at Top of Home */}
+      <AnimatedSearchBar
+        inputRef={searchInputRef}
+        value={searchQuery}
+        onChange={(nextValue) => {
+          setSearchQuery(nextValue);
+          setSuggestSubmitted(false);
+        }}
+        defaultPlaceholder={t.searchPlaceholder}
+        tools={tools}
+        onSelectTool={onSelectTool}
+        language={lang}
+        recentSearches={recentSearches}
+        onSaveSearch={saveRecentSearch}
+        onRemoveSearch={removeRecentSearch}
+        onClearSearches={clearRecentSearches}
+      />
 
       {/* Live Search Results or Empty State */}
       {isSearching && (
@@ -222,7 +257,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {searchResults.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-              {searchResults.map((tool, index) => renderAnyToolCard(tool, index))}
+              {searchResults.map((tool, index) => renderAnyToolCard(tool, index, true))}
             </div>
           ) : (
             <div className="rounded-[18px] border border-[var(--bd)] bg-[var(--bg)] p-6 text-center space-y-3">
