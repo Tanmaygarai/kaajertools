@@ -47,11 +47,17 @@ import {
   decodeCanvasSmart,
   exportScansPdfReport,
   formatNameFromResult,
+  imageToScaledCanvas,
   playScanSound,
   ScannerHistoryRecord,
   ScanSoundPreset,
   speakScannedText,
 } from '../utils/scannerTools';
+import {
+  AadhaarSecureQrDetails,
+  decodeAadhaarSecureQr,
+  isNumericSecureQr,
+} from '../utils/aadhaarSecureQr';
 import { CropScanModal } from './CropScanModal';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -97,7 +103,7 @@ function persistHistory(next: ScannerHistoryRecord[]) {
   }
 }
 
-function createHints() {
+function createHints(tryHarder: boolean) {
   const hints = new Map<DecodeHintType, unknown>();
   hints.set(DecodeHintType.POSSIBLE_FORMATS, [
     BarcodeFormat.CODE_128,
@@ -114,7 +120,9 @@ function createHints() {
     BarcodeFormat.PDF_417,
     BarcodeFormat.AZTEC,
   ]);
-  hints.set(DecodeHintType.TRY_HARDER, true);
+  if (tryHarder) {
+    hints.set(DecodeHintType.TRY_HARDER, true);
+  }
   return hints;
 }
 
@@ -126,9 +134,11 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
   const controlsRef = useRef<IScannerControls | null>(null);
   const lastScanRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
   const readerRef = useRef<BrowserMultiFormatReader | null>(null);
+  const lastImageUrlRef = useRef<string | null>(null);
+  const compareRef = useRef<{ a: string | null; b: string | null }>({ a: null, b: null });
 
   if (!readerRef.current) {
-    readerRef.current = new BrowserMultiFormatReader(createHints());
+    readerRef.current = new BrowserMultiFormatReader(createHints(true));
   }
 
   const [mode, setMode] = useState<ScannerMode>('normal');
@@ -156,8 +166,14 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
 
   const [error, setError] = useState<string | null>(null);
   const [latest, setLatest] = useState<ScannerHistoryRecord | null>(null);
+  const [aadhaarState, setAadhaarState] = useState<{
+    forText: string;
+    details: AadhaarSecureQrDetails;
+  } | null>(null);
+  const [scanFlash, setScanFlash] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
-  const [regenQrUrl, setRegenQrUrl] = useState<string | null>(null);
+  const [regenQr, setRegenQr] = useState<{ forText: string; url: string } | null>(null);
+  const resultCardRef = useRef<HTMLDivElement | null>(null);
 
   const [compareA, setCompareA] = useState<string | null>(null);
   const [compareB, setCompareB] = useState<string | null>(null);
@@ -166,6 +182,8 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
   const [lastImageUrl, setLastImageUrl] = useState<string | null>(null);
 
   const [history, setHistory] = useState<ScannerHistoryRecord[]>(() => loadScanHistory());
+  const historyRef = useRef<ScannerHistoryRecord[]>(history);
+  historyRef.current = history;
   const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned' | 'qr' | 'barcode'>('all');
   const [historySearch, setHistorySearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -197,31 +215,40 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
     setZoomVal(1);
   }, []);
 
+  // Keep latest stopCamera in a ref so unmount cleanup NEVER fires during normal re-renders
+  const stopCameraRef = useRef(stopCamera);
+  stopCameraRef.current = stopCamera;
+
   useEffect(() => {
     return () => {
-      stopCamera();
-      if (lastImageUrl) URL.revokeObjectURL(lastImageUrl);
+      stopCameraRef.current();
+      if (lastImageUrlRef.current) {
+        URL.revokeObjectURL(lastImageUrlRef.current);
+        lastImageUrlRef.current = null;
+      }
     };
-  }, [stopCamera, lastImageUrl]);
+  }, []);
 
-  // Regenerate crisp downloadable QR preview whenever latest changes
+  // Regenerate crisp downloadable QR preview strictly tied to latest.text
   useEffect(() => {
     let active = true;
-    if (!latest || latest.text.length > 1400) {
-      setRegenQrUrl(null);
+    const text = latest?.text || '';
+    if (!text || text.length > 1400) {
+      setRegenQr(null);
       return;
     }
-    QRCode.toDataURL(latest.text, {
+    setRegenQr(null);
+    QRCode.toDataURL(text, {
       width: 240,
       margin: 2,
       errorCorrectionLevel: 'M',
       color: { dark: '#0f2a5c', light: '#ffffff' },
     })
       .then((url) => {
-        if (active) setRegenQrUrl(url);
+        if (active) setRegenQr({ forText: text, url });
       })
       .catch(() => {
-        if (active) setRegenQrUrl(null);
+        if (active) setRegenQr(null);
       });
     return () => {
       active = false;
@@ -245,14 +272,15 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
       navigator.vibrate?.(isLinear ? [60, 40, 60] : 70);
 
       if (activeMode === 'compare') {
-        setCompareA((prevA) => {
-          if (prevA === null || (prevA !== null && compareB !== null)) {
-            setCompareB(null);
-            return text;
-          }
+        const cur = compareRef.current;
+        if (cur.a === null || (cur.a !== null && cur.b !== null)) {
+          compareRef.current = { a: text, b: null };
+          setCompareA(text);
+          setCompareB(null);
+        } else {
+          compareRef.current = { a: cur.a, b: text };
           setCompareB(text);
-          return prevA;
-        });
+        }
       }
 
       const timestamp = new Date().toLocaleString('en-IN');
@@ -266,13 +294,45 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
         pinned: false,
       };
 
-      setLatest(newEntry);
+      const prevHistory = historyRef.current;
+      let displayEntry: ScannerHistoryRecord = newEntry;
+      let nextHistory: ScannerHistoryRecord[];
+
+      if (activeMode === 'inventory') {
+        const existingIdx = prevHistory.findIndex((item) => item.text === text);
+        if (existingIdx >= 0) {
+          const existing = prevHistory[existingIdx];
+          displayEntry = {
+            ...existing,
+            qty: (existing.qty || 1) + 1,
+            timestamp,
+          };
+          nextHistory = [displayEntry, ...prevHistory.filter((_, i) => i !== existingIdx)].slice(0, 80);
+        } else {
+          nextHistory = [newEntry, ...prevHistory].slice(0, 80);
+        }
+      } else {
+        nextHistory = [newEntry, ...prevHistory].slice(0, 80);
+      }
+
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
+      persistHistory(nextHistory);
+
+      setLatest(displayEntry);
       setShowSecret(false);
+      setScanFlash(true);
+      window.setTimeout(() => setScanFlash(false), 1100);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        window.setTimeout(() => {
+          resultCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 120);
+      }
 
       if (autoCopy) {
         navigator.clipboard?.writeText(text).catch(() => {});
-        setCopiedId(newEntry.id);
-        window.setTimeout(() => setCopiedId((prev) => (prev === newEntry.id ? null : prev)), 1400);
+        setCopiedId(displayEntry.id);
+        window.setTimeout(() => setCopiedId((prev) => (prev === displayEntry.id ? null : prev)), 1400);
       }
 
       if (autoSpeak) {
@@ -280,71 +340,62 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
         speakScannedText(parsed.title || text);
       }
 
-      setHistory((prev) => {
-        let next: ScannerHistoryRecord[];
-        if (activeMode === 'inventory') {
-          const existingIdx = prev.findIndex((item) => item.text === text);
-          if (existingIdx >= 0) {
-            const existing = prev[existingIdx];
-            const updated: ScannerHistoryRecord = {
-              ...existing,
-              qty: (existing.qty || 1) + 1,
-              timestamp,
-            };
-            setLatest(updated);
-            next = [updated, ...prev.filter((_, i) => i !== existingIdx)].slice(0, 80);
-          } else {
-            next = [newEntry, ...prev].slice(0, 80);
-          }
-        } else {
-          next = [newEntry, ...prev].slice(0, 80);
-        }
-        persistHistory(next);
-        return next;
-      });
-
       if (!continuous && !options?.keepCamera) {
         stopCamera();
       }
     },
-    [soundPreset, autoCopy, autoSpeak, continuous, stopCamera, compareB]
+    [soundPreset, autoCopy, autoSpeak, continuous, stopCamera]
   );
 
   const startCamera = useCallback(
     async (explicitDeviceId?: string) => {
       setError(null);
       setBatchSummary(null);
-      setStarting(true);
       stopCamera();
+      setStarting(true);
 
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error('আপনার ব্রাউজারে ক্যামেরা অ্যাক্সেস সাপোর্ট করে না (HTTPS প্রয়োজন)।');
         }
 
-        const reader = new BrowserMultiFormatReader(createHints());
+        const liveReader = new BrowserMultiFormatReader(createHints(false), {
+          delayBetweenScanAttempts: 220,
+          delayBetweenScanSuccess: 600,
+        });
         const videoEl = videoRef.current;
         if (!videoEl) {
           throw new Error('ভিডিও ভিউ প্রস্তুত নয়। আবার চেষ্টা করুন।');
         }
 
         const targetId = explicitDeviceId ?? (selectedDeviceId || undefined);
-        const constraints: MediaStreamConstraints = {
-          audio: false,
-          video: targetId
-            ? { deviceId: { exact: targetId } }
-            : {
-                facingMode: { ideal: 'environment' },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-              },
+        const onFrame = (result: { getText: () => string; getBarcodeFormat: () => BarcodeFormat } | undefined) => {
+          if (result) {
+            recordResult(result.getText(), BarcodeFormat[result.getBarcodeFormat()] || 'BARCODE');
+          }
         };
 
-        const controls = await reader.decodeFromConstraints(constraints, videoEl, (result) => {
-          if (result) {
-            recordResult(result.getText(), formatNameFromResult(result));
+        // Try preferred camera first, then fall back cleanly if Overconstrained/NotFound occurs
+        let controls: IScannerControls;
+        try {
+          const primaryConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: targetId
+              ? { deviceId: { exact: targetId } }
+              : {
+                  facingMode: { ideal: 'environment' },
+                  width: { ideal: 1280 },
+                  height: { ideal: 720 },
+                },
+          };
+          controls = await liveReader.decodeFromConstraints(primaryConstraints, videoEl, onFrame);
+        } catch (firstErr) {
+          const firstMsg = firstErr instanceof Error ? `${firstErr.name} ${firstErr.message}` : String(firstErr);
+          if (/permission|denied|notallowed/i.test(firstMsg)) {
+            throw firstErr;
           }
-        });
+          controls = await liveReader.decodeFromConstraints({ audio: false, video: true }, videoEl, onFrame);
+        }
 
         controlsRef.current = controls;
         setScanning(true);
@@ -429,7 +480,9 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
       setBatchSummary(null);
       setDecodingFile(true);
 
-      const reader = readerRef.current!;
+      // Use a fresh reader instance per upload batch so internal ZXing state never carries over
+      const reader = new BrowserMultiFormatReader(createHints(true));
+      lastScanRef.current = { text: '', at: 0 };
       let foundCount = 0;
       let failedCount = 0;
 
@@ -471,12 +524,14 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
             continue;
           }
 
-          // Image file: also remember last uploaded image so user can open Crop-to-Scan!
+          // Image file: remember safely via ref so Crop-to-Scan always works without breaking live camera
           const url = URL.createObjectURL(file);
-          setLastImageUrl((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
-            return url;
-          });
+          const prevUrl = lastImageUrlRef.current;
+          lastImageUrlRef.current = url;
+          setLastImageUrl(url);
+          if (prevUrl && prevUrl !== cropImageUrl) {
+            URL.revokeObjectURL(prevUrl);
+          }
 
           try {
             const img = new Image();
@@ -485,15 +540,9 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
               img.onload = () => resolve();
               img.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।'));
             });
-            const off = document.createElement('canvas');
-            off.width = img.naturalWidth;
-            off.height = img.naturalHeight;
-            const ctx = off.getContext('2d')!;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, off.width, off.height);
-            ctx.drawImage(img, 0, 0);
-
-            const result = decodeCanvasSmart(reader, off, invertBoost);
+            // Scale down huge phone photos cleanly & add white quiet-zone padding
+            const scaled = imageToScaledCanvas(img, 1400, 28);
+            const result = decodeCanvasSmart(reader, scaled, invertBoost);
             if (result) {
               recordResult(result.getText(), formatNameFromResult(result), {
                 skipDuplicateGuard: true,
@@ -501,8 +550,21 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
               });
               foundCount++;
             } else {
+              // Retry direct element decode as final fallback
+              try {
+                const direct = await reader.decodeFromImageElement(img);
+                if (direct) {
+                  recordResult(direct.getText(), formatNameFromResult(direct), {
+                    skipDuplicateGuard: true,
+                    keepCamera: true,
+                  });
+                  foundCount++;
+                  continue;
+                }
+              } catch {
+                // fall through
+              }
               failedCount++;
-              // If single image failed, auto-suggest Crop-to-Scan!
               if (fileList.length === 1) {
                 setCropImageUrl(url);
               }
@@ -525,7 +587,7 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
         setDecodingFile(false);
       }
     },
-    [recordResult, invertBoost]
+    [recordResult, invertBoost, cropImageUrl]
   );
 
   // Support Ctrl+V paste image scanning
@@ -546,10 +608,58 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
     return () => window.removeEventListener('paste', onPaste);
   }, [decodeFilesBatch]);
 
-  const parsedLatest = useMemo(
-    () => (latest ? parseScannedPayload(latest.text, latest.format) : null),
-    [latest]
-  );
+  // Decode modern numeric Indian Aadhaar Secure QR locally, strictly scoped to latest.text
+  useEffect(() => {
+    let active = true;
+    const text = latest?.text || '';
+    if (!text || !isNumericSecureQr(text)) {
+      setAadhaarState(null);
+      return;
+    }
+    setAadhaarState(null);
+    void decodeAadhaarSecureQr(text).then((details) => {
+      if (active && details) setAadhaarState({ forText: text, details });
+    });
+    return () => {
+      active = false;
+    };
+  }, [latest]);
+
+  const parsedLatest = useMemo(() => {
+    if (!latest) return null;
+    if (aadhaarState && aadhaarState.forText === latest.text) {
+      const aadhaarDetails = aadhaarState.details;
+      const fields: Array<{ label: string; value: string; mono?: boolean; secret?: boolean }> = [
+        { label: 'Name', value: aadhaarDetails.name },
+      ];
+      if (aadhaarDetails.refIdLast4) {
+        fields.push({ label: 'Ref ID (Prefix)', value: `${aadhaarDetails.refIdLast4}••••`, mono: true });
+      }
+      if (aadhaarDetails.dob) {
+        fields.push({ label: 'Date of Birth / Year', value: aadhaarDetails.dob, mono: true });
+      }
+      if (aadhaarDetails.gender) {
+        fields.push({ label: 'Gender', value: aadhaarDetails.gender });
+      }
+      if (aadhaarDetails.address) {
+        fields.push({ label: 'Address', value: aadhaarDetails.address });
+      }
+      return {
+        kind: 'aadhaar' as const,
+        badge: `Aadhaar Secure QR (${aadhaarDetails.version})`,
+        title: aadhaarDetails.name,
+        fields,
+        copyValue: `${aadhaarDetails.name}${aadhaarDetails.dob ? ` | ${aadhaarDetails.dob}` : ''}${aadhaarDetails.address ? ` | ${aadhaarDetails.address}` : ''}`,
+        warnings: ['ব্যক্তিগত তথ্য সম্পূর্ণ আপনার ব্রাউজারেই ডিকোড হয়েছে, কোথাও আপলোড হয়নি।'],
+        checkDigit: undefined,
+        primaryLink: undefined,
+        secondaryLink: undefined,
+        vcardRaw: undefined,
+        icsRaw: undefined,
+      };
+    }
+    return parseScannedPayload(latest.text, latest.format);
+  }, [latest, aadhaarState]);
 
   const filteredHistory = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
@@ -746,6 +856,7 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
             <button
               type="button"
               onClick={() => {
+                compareRef.current = { a: null, b: null };
                 setCompareA(null);
                 setCompareB(null);
               }}
@@ -991,10 +1102,13 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
           >
             <video
               ref={videoRef}
+              autoPlay
               muted
               playsInline
               style={{ transform: videoTransform }}
-              className={`w-full h-full object-cover transition-transform duration-200 ${scanning ? 'block' : 'hidden'}`}
+              className={`absolute inset-0 w-full h-full object-cover transition-transform duration-200 ${
+                scanning ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
             />
 
             {scanning ? (
@@ -1013,10 +1127,12 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="text-center px-6 py-8 text-slate-200 space-y-2">
+              <div className="relative z-10 text-center px-6 py-8 text-slate-200 space-y-2">
                 <Camera className="w-11 h-11 mx-auto text-[#ffb347]" />
                 <div className="font-bold text-base">
-                  ক্যামেরা চালু করুন অথবা একাধিক ছবি/PDF ড্র্যাগ বা পেস্ট (`Ctrl+V`) করুন
+                  {starting
+                    ? 'ক্যামেরা চালু হচ্ছে... পারমিশন চাইলে Allow করুন'
+                    : 'ক্যামেরা চালু করুন অথবা একাধিক ছবি/PDF ড্র্যাগ বা পেস্ট (`Ctrl+V`) করুন'}
                 </div>
                 <div className="text-xs text-slate-400">
                   Aadhaar XML • Bharat QR • UPI • WiFi • vCard • Calendar (.ics) • URL • EAN-13 Check • Inverted QR
@@ -1025,6 +1141,27 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
             )}
           </div>
 
+          {latest && parsedLatest && (
+            <div className="rounded-[12px] px-3.5 py-2.5 bg-emerald-500/12 border border-emerald-500/35 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
+                    স্ক্যান সম্পন্ন • {parsedLatest.badge}
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold truncate">{parsedLatest.title}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => resultCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
+              >
+                বিস্তারিত দেখুন ↓
+              </button>
+            </div>
+          )}
+
           {batchSummary && (
             <div className="rounded-[10px] px-4 py-2.5 text-xs sm:text-sm font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
               {batchSummary}
@@ -1032,15 +1169,36 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
           )}
 
           {error && (
-            <div className="rounded-[10px] px-4 py-3 text-xs sm:text-sm font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-              {error}
+            <div className="rounded-[10px] px-4 py-3 text-xs sm:text-sm font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 space-y-2">
+              <div>{error}</div>
+              {typeof window !== 'undefined' &&
+                window.self !== window.top &&
+                /ক্যামেরা|camera|permission|allow/i.test(error) && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#f57c00] hover:bg-[#e06d00] text-white px-3 py-1.5 text-xs font-bold"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    নতুন ট্যাবে খুলে ক্যামেরা চালু করুন
+                  </a>
+                )}
             </div>
           )}
         </div>
 
         {/* Smart Results & History Column */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-[20px] border-2 border-[#f57c00]/45 bg-[var(--card)] p-4 sm:p-5 space-y-3">
+          <div
+            ref={resultCardRef}
+            id="scan-result-card"
+            className={`rounded-[20px] border-2 bg-[var(--card)] p-4 sm:p-5 space-y-3 transition-shadow duration-300 ${
+              scanFlash
+                ? 'border-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.2)]'
+                : 'border-[#f57c00]/45'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--mut)]">Smart Scan Result</span>
               {latest && (
@@ -1049,7 +1207,7 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
             </div>
 
             {latest && parsedLatest ? (
-              <div className="space-y-3">
+              <div key={latest.id} className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-md bg-[#0f2a5c] text-white text-[11px] font-bold">
                     {parsedLatest.badge}
@@ -1119,11 +1277,21 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
                   ))}
                 </div>
 
-                {/* Regenerated Clean QR Preview */}
-                {regenQrUrl && (
+                <details className="rounded-xl bg-[var(--bg)] border border-[var(--bd)] px-3 py-2 text-[11px]">
+                  <summary className="cursor-pointer font-bold text-[var(--mut)] select-none">
+                    সম্পূর্ণ Raw Data দেখুন ({latest.text.length} chars)
+                  </summary>
+                  <pre className="mt-2 font-mono text-[11px] break-all whitespace-pre-wrap max-h-36 overflow-auto select-all m-0">
+                    {latest.text}
+                  </pre>
+                </details>
+
+                {/* Regenerated Clean QR Preview (strictly matched to current scan text) */}
+                {regenQr && regenQr.forText === latest.text && (
                   <div className="flex items-center gap-3 rounded-xl border border-[var(--bd)] bg-white dark:bg-slate-900 p-2.5">
                     <img
-                      src={regenQrUrl}
+                      key={regenQr.forText}
+                      src={regenQr.url}
                       alt="Clean regenerated QR"
                       className="w-16 h-16 rounded border border-slate-200 bg-white shrink-0"
                     />
@@ -1134,7 +1302,7 @@ export const BarcodeScannerPanel: React.FC<BarcodeScannerPanelProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => downloadDataUrlPng(regenQrUrl, `kaajer-qr-${Date.now()}.png`)}
+                          onClick={() => downloadDataUrlPng(regenQr.url, `kaajer-qr-${Date.now()}.png`)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0f2a5c] text-white cursor-pointer"
                         >
                           <Download className="w-3 h-3" /> PNG ডাউনলোড

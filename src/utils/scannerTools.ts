@@ -45,7 +45,6 @@ export function playScanSound(preset: ScanSoundPreset) {
       tone(784, 0, 0.12, 0.1, 'triangle');
       tone(1175, 0.08, 0.18, 0.1, 'triangle');
     } else {
-      // Cash register double-ding
       tone(1318, 0, 0.09, 0.12, 'sine');
       tone(1976, 0.09, 0.24, 0.14, 'sine');
     }
@@ -73,6 +72,34 @@ export function speakScannedText(text: string) {
 }
 
 /**
+ * Downscales high-resolution phone photos to a fast, decoder-friendly size
+ * and adds a clean white quiet-zone border around the image.
+ */
+export function imageToScaledCanvas(
+  img: HTMLImageElement,
+  maxDim = 1400,
+  pad = 28
+): HTMLCanvasElement {
+  const nw = Math.max(1, img.naturalWidth || img.width);
+  const nh = Math.max(1, img.naturalHeight || img.height);
+  const longest = Math.max(nw, nh);
+  const scale = longest > maxDim ? maxDim / longest : longest < 320 ? 2 : 1;
+  const tw = Math.max(1, Math.round(nw * scale));
+  const th = Math.max(1, Math.round(nh * scale));
+
+  const out = document.createElement('canvas');
+  out.width = tw + pad * 2;
+  out.height = th + pad * 2;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(img, pad, pad, tw, th);
+  }
+  return out;
+}
+
+/**
  * Creates a high-contrast inverted grayscale copy of a canvas so white-on-dark
  * QR codes or low-light barcodes can be decoded reliably.
  */
@@ -80,14 +107,13 @@ export function buildInvertedCanvas(source: HTMLCanvasElement): HTMLCanvasElemen
   const out = document.createElement('canvas');
   out.width = source.width;
   out.height = source.height;
-  const ctx = out.getContext('2d');
+  const ctx = out.getContext('2d', { willReadFrequently: true });
   if (!ctx) return out;
   ctx.drawImage(source, 0, 0);
   const img = ctx.getImageData(0, 0, out.width, out.height);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    // Invert + gentle contrast boost around midpoint
     const boosted = Math.max(0, Math.min(255, Math.round((255 - lum - 128) * 1.45 + 128)));
     d[i] = boosted;
     d[i + 1] = boosted;
@@ -101,7 +127,7 @@ export function buildBoostedCanvas(source: HTMLCanvasElement): HTMLCanvasElement
   const out = document.createElement('canvas');
   out.width = source.width;
   out.height = source.height;
-  const ctx = out.getContext('2d');
+  const ctx = out.getContext('2d', { willReadFrequently: true });
   if (!ctx) return out;
   ctx.drawImage(source, 0, 0);
   const img = ctx.getImageData(0, 0, out.width, out.height);
@@ -117,6 +143,20 @@ export function buildBoostedCanvas(source: HTMLCanvasElement): HTMLCanvasElement
   return out;
 }
 
+function rotateCanvas90(source: HTMLCanvasElement): HTMLCanvasElement {
+  const out = document.createElement('canvas');
+  out.width = source.height;
+  out.height = source.width;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return out;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(source, -source.width / 2, -source.height / 2);
+  return out;
+}
+
 export function decodeCanvasSmart(
   reader: BrowserMultiFormatReader,
   canvas: HTMLCanvasElement,
@@ -125,14 +165,24 @@ export function decodeCanvasSmart(
   try {
     return reader.decodeFromCanvas(canvas);
   } catch {
-    if (!tryInvertAndBoost) return null;
+    // continue to fallback passes
   }
+
+  // Try 90-degree rotated pass for sideways barcodes
+  try {
+    const rot = rotateCanvas90(canvas);
+    return reader.decodeFromCanvas(rot);
+  } catch {
+    // continue
+  }
+
+  if (!tryInvertAndBoost) return null;
 
   try {
     const boosted = buildBoostedCanvas(canvas);
     return reader.decodeFromCanvas(boosted);
   } catch {
-    // continue to inverted pass
+    // continue
   }
 
   try {
@@ -191,7 +241,7 @@ export async function exportScansPdfReport(
 ) {
   if (items.length === 0) return;
 
-  const pageW = 1240; // ~150 DPI A4 portrait
+  const pageW = 1240;
   const pageH = 1754;
   const margin = 64;
   const rowH = 74;
@@ -210,7 +260,6 @@ export async function exportScansPdfReport(
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, pageW, pageH);
 
-    // Top accent bar
     ctx.fillStyle = '#0f2a5c';
     ctx.fillRect(0, 0, pageW, 18);
 
@@ -227,7 +276,6 @@ export async function exportScansPdfReport(
       108
     );
 
-    // Table header
     const cols = [
       { label: '#', x: margin, w: 50 },
       { label: 'Type / Format', x: margin + 54, w: 195 },
@@ -295,7 +343,6 @@ export async function exportScansPdfReport(
       timeLines.forEach((ln, li) => ctx.fillText(ln, cols[5].x + 8, y + 28 + li * 20));
     });
 
-    // Footer
     ctx.fillStyle = '#94a3b8';
     ctx.font = '14px "Hind Siliguri", system-ui, sans-serif';
     ctx.fillText('Generated offline by Kaajer Tools — Browser-side QR & Barcode Scanner', margin, pageH - 36);
@@ -306,7 +353,7 @@ export async function exportScansPdfReport(
       }, 'image/png');
     });
     const img = await pdfDoc.embedPng(pngBytes);
-    const page = pdfDoc.addPage([595.28, 841.89]); // A4 pt
+    const page = pdfDoc.addPage([595.28, 841.89]);
     page.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
   }
 

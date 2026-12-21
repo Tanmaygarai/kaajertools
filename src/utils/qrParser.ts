@@ -290,6 +290,39 @@ function parseAadhaarXml(raw: string): ParsedQrPayload | null {
   };
 }
 
+function parseMeCard(raw: string): ParsedQrPayload | null {
+  if (!/^MECARD:/i.test(raw)) return null;
+  const body = raw.slice(7);
+  const get = (key: string) => {
+    const m = body.match(new RegExp(`(?:^|;)${key}:([^;]*)`, 'i'));
+    return m ? m[1].trim() : '';
+  };
+  const name = get('N').replace(/,/g, ' ').trim() || 'Contact';
+  const tel = get('TEL');
+  const email = get('EMAIL');
+  const adr = get('ADR').replace(/,+/g, ', ').replace(/^,\s*|,\s*$/g, '');
+  const org = get('ORG');
+  const url = get('URL');
+
+  const fields: ParsedQrPayload['fields'] = [{ label: 'Name', value: name }];
+  if (org) fields.push({ label: 'Organization', value: org });
+  if (tel) fields.push({ label: 'Phone', value: tel, mono: true });
+  if (email) fields.push({ label: 'Email', value: email });
+  if (adr) fields.push({ label: 'Address', value: adr });
+  if (url) fields.push({ label: 'Website', value: url });
+
+  const cleanPhone = tel.replace(/[^\d+]/g, '');
+  return {
+    kind: 'vcard',
+    badge: 'Contact (MECARD)',
+    title: name,
+    fields,
+    primaryLink: cleanPhone ? { label: 'Call', href: `tel:${cleanPhone}` } : undefined,
+    secondaryLink: email ? { label: 'Email', href: `mailto:${encodeURIComponent(email)}` } : undefined,
+    copyValue: tel || email || name,
+  };
+}
+
 function parseVCard(raw: string): ParsedQrPayload | null {
   if (!/BEGIN:VCARD/i.test(raw)) return null;
   const lines = raw.split(/\r?\n/);
@@ -467,6 +500,9 @@ export function parseScannedPayload(rawText: string, format: string): ParsedQrPa
 
   const vcard = parseVCard(text);
   if (vcard) return vcard;
+
+  const mecard = parseMeCard(text);
+  if (mecard) return mecard;
 
   const ev = parseCalendarEvent(text);
   if (ev) return ev;
