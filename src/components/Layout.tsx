@@ -103,7 +103,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
           <div className="flex-1" />
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             <div
               role="group"
               aria-label="Language switcher"
@@ -187,7 +187,7 @@ export const Layout: React.FC<LayoutProps> = ({
       <OfflineStatusBanner />
 
       {/* Main Container */}
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-5 pb-12">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 pt-5 pb-24 sm:pb-12">
         {children}
       </main>
 
