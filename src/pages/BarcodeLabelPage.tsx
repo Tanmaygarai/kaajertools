@@ -1,12 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Download, Printer } from 'lucide-react';
+import { ArrowLeft, Download, Printer, ScanLine, Tag } from 'lucide-react';
 import { drawCode128OnCanvas } from '../utils/code128';
 import { downloadBlob, downloadBytes } from '../utils/download';
 import { canvasToA4Pdf } from '../utils/pdfUtils';
 import { PrivacyNote } from '../components/PrivacyNote';
 
+const BarcodeScannerPanel = React.lazy(() =>
+  import('../components/BarcodeScannerPanel').then((m) => ({
+    default: m.BarcodeScannerPanel,
+  }))
+);
+
 interface BarcodeLabelPageProps {
   onBack: () => void;
+  initialTab?: 'generate' | 'scan';
 }
 
 const SHEET_PRESETS = [
@@ -16,7 +23,16 @@ const SHEET_PRESETS = [
   { id: '40', label: '40 Labels (4 × 10)', cols: 4, rows: 10 },
 ] as const;
 
-export const BarcodeLabelPage: React.FC<BarcodeLabelPageProps> = ({ onBack }) => {
+export const BarcodeLabelPage: React.FC<BarcodeLabelPageProps> = ({
+  onBack,
+  initialTab = 'generate',
+}) => {
+  const [tab, setTab] = useState<'generate' | 'scan'>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
   const [productName, setProductName] = useState('A4 Copier Paper (75 GSM)');
   const [codeValue, setCodeValue] = useState('KT-2026-00105');
   const [mrp, setMrp] = useState('₹290');
@@ -155,13 +171,56 @@ export const BarcodeLabelPage: React.FC<BarcodeLabelPageProps> = ({ onBack }) =>
         style={{ background: 'linear-gradient(120deg, #0f2a5c, #334155 60%, #f57c00)' }}
       >
         <h1 className="text-2xl sm:text-3xl font-bold m-0 mb-1">
-          Barcode ও Product Label Sticker Maker
+          Barcode Generator ও Live Camera Scanner
         </h1>
         <p className="text-sm sm:text-base text-white/90 m-0">
-          আসল স্ক্যানযোগ্য Code 128B বারকোড, পণ্যের নাম ও MRP সহ A4 স্টিকার শিট (12/24/30/40 পিস)
+          আসল স্ক্যানযোগ্য Code 128B স্টিকার বানান অথবা মোবাইল ক্যামেরা / ছবি দিয়ে বারকোড ও QR কোড স্ক্যান করুন
         </p>
       </section>
 
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <button
+          type="button"
+          onClick={() => setTab('generate')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer ${
+            tab === 'generate'
+              ? 'bg-[#0f2a5c] text-white'
+              : 'bg-[var(--card)] border border-[var(--bd)] hover:border-[#f57c00]'
+          }`}
+        >
+          <Tag className="w-4 h-4" />
+          Barcode &amp; Label Generator
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('scan')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer ${
+            tab === 'scan'
+              ? 'bg-[#0f2a5c] text-white'
+              : 'bg-[var(--card)] border border-[var(--bd)] hover:border-[#f57c00]'
+          }`}
+        >
+          <ScanLine className="w-4 h-4" />
+          Barcode &amp; QR Scanner (Camera)
+        </button>
+      </div>
+
+      {tab === 'scan' ? (
+        <React.Suspense
+          fallback={
+            <div className="rounded-[20px] border border-[var(--bd)] bg-[var(--card)] p-8 text-center text-sm font-semibold text-[var(--mut)]">
+              স্ক্যানার লোড হচ্ছে...
+            </div>
+          }
+        >
+          <BarcodeScannerPanel
+            onUseCodeForLabel={(scanned) => {
+              setCodeValue(scanned.slice(0, 48));
+              setTab('generate');
+            }}
+          />
+        </React.Suspense>
+      ) : (
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 rounded-[20px] border border-[var(--bd)] bg-[var(--card)] p-5 space-y-4 print:hidden">
           <div className="space-y-3">
@@ -273,6 +332,7 @@ export const BarcodeLabelPage: React.FC<BarcodeLabelPageProps> = ({ onBack }) =>
           />
         </div>
       </section>
+      )}
 
       <PrivacyNote />
     </div>

@@ -29,7 +29,16 @@ export type RouteView =
   | { page: 'scan-to-pdf' }
   | { page: 'date-tools' }
   | { page: 'barcode-labels' }
-  | { page: 'dev-utils' };
+  | { page: 'dev-utils' }
+  | { page: 'pdf-redact' }
+  | { page: 'stamp-sign' }
+  | { page: 'cash-counter' }
+  | { page: 'certificate-maker' }
+  | { page: 'form-templates' }
+  | { page: 'labels-tokens' }
+  | { page: 'collage-longprint' }
+  | { page: 'exam-validator' }
+  | { page: 'barcode-scanner' };
 
 export type ToolGroup = 'premium' | 'free' | 'pdf';
 

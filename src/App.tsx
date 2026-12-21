@@ -33,6 +33,14 @@ import { ScanToPdfPage } from './pages/ScanToPdfPage';
 import { DateToolsPage } from './pages/DateToolsPage';
 import { BarcodeLabelPage } from './pages/BarcodeLabelPage';
 import { SecurityDpiPage } from './pages/SecurityDpiPage';
+import { PdfRedactPage } from './pages/PdfRedactPage';
+import { StampSignPage } from './pages/StampSignPage';
+import { CashCounterPage } from './pages/CashCounterPage';
+import { CertificateMakerPage } from './pages/CertificateMakerPage';
+import { FormTemplatesPage } from './pages/FormTemplatesPage';
+import { LabelsTokensPage } from './pages/LabelsTokensPage';
+import { CollageLongPrintPage } from './pages/CollageLongPrintPage';
+import { ExamValidatorPage } from './pages/ExamValidatorPage';
 import { QuickToolsDrawer } from './components/QuickToolsDrawer';
 import { CARD_TYPES_CONFIG, CardTypeId } from './config/cardTypesConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -114,6 +122,24 @@ function routeToHash(route: RouteView): string {
       return '#barcode-labels';
     case 'dev-utils':
       return '#dev-utils';
+    case 'pdf-redact':
+      return '#pdf-redact';
+    case 'stamp-sign':
+      return '#stamp-sign';
+    case 'cash-counter':
+      return '#cash-counter';
+    case 'certificate-maker':
+      return '#certificate-maker';
+    case 'form-templates':
+      return '#form-templates';
+    case 'labels-tokens':
+      return '#labels-tokens';
+    case 'collage-longprint':
+      return '#collage-longprint';
+    case 'exam-validator':
+      return '#exam-validator';
+    case 'barcode-scanner':
+      return '#barcode-scanner';
   }
 }
 
@@ -175,6 +201,15 @@ function hashToRoute(hash: string): RouteView {
   if (clean === 'date-tools') return { page: 'date-tools' };
   if (clean === 'barcode-labels') return { page: 'barcode-labels' };
   if (clean === 'dev-utils') return { page: 'dev-utils' };
+  if (clean === 'pdf-redact') return { page: 'pdf-redact' };
+  if (clean === 'stamp-sign') return { page: 'stamp-sign' };
+  if (clean === 'cash-counter') return { page: 'cash-counter' };
+  if (clean === 'certificate-maker') return { page: 'certificate-maker' };
+  if (clean === 'form-templates') return { page: 'form-templates' };
+  if (clean === 'labels-tokens') return { page: 'labels-tokens' };
+  if (clean === 'collage-longprint') return { page: 'collage-longprint' };
+  if (clean === 'exam-validator') return { page: 'exam-validator' };
+  if (clean === 'barcode-scanner') return { page: 'barcode-scanner' };
   return { page: 'home' };
 }
 
@@ -428,6 +463,42 @@ function App() {
 
       {route.page === 'dev-utils' && (
         <SecurityDpiPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'pdf-redact' && (
+        <PdfRedactPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'stamp-sign' && (
+        <StampSignPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'cash-counter' && (
+        <CashCounterPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'certificate-maker' && (
+        <CertificateMakerPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'form-templates' && (
+        <FormTemplatesPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'labels-tokens' && (
+        <LabelsTokensPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'collage-longprint' && (
+        <CollageLongPrintPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'exam-validator' && (
+        <ExamValidatorPage onBack={() => navigate({ page: 'home' })} />
+      )}
+
+      {route.page === 'barcode-scanner' && (
+        <BarcodeLabelPage initialTab="scan" onBack={() => navigate({ page: 'home' })} />
       )}
 
       <QuickToolsDrawer

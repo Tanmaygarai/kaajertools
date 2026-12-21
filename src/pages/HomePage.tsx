@@ -41,12 +41,15 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [blogFilter, setBlogFilter] = useState<'all' | BlogPostType>('all');
 
   const NEW_BATCH_IDS = [
-    'text-studio',
-    'scan-to-pdf',
-    'date-tools',
-    'barcode-labels',
-    'dev-utils',
-    'pdf-metadata',
+    'barcode-scanner',
+    'pdf-redact',
+    'stamp-sign',
+    'cash-counter',
+    'certificate-maker',
+    'form-templates',
+    'labels-tokens',
+    'collage-longprint',
+    'exam-validator',
   ];
 
   const newlyAddedTools = useMemo(
@@ -458,7 +461,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 নতুন যোগ করা টুলস / Newly Added Tools ({newlyAddedTools.length})
               </h2>
               <p className="text-[13px] text-[var(--mut)] m-0 mt-0.5">
-                Text Studio, Camera Scan, Date &amp; Deadline, Barcode Sticker, Password/DPI/Color ও PDF Metadata Editor
+                PDF Redact, Digital Stamp ও সই, Cash Counter, Certificate, Forms, Labels/Token, Collage ও Auto-Validator
               </p>
             </div>
           </div>
