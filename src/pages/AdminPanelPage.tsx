@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Database,
+  ExternalLink,
   Eye,
   EyeOff,
   FileSliders,
@@ -50,9 +51,11 @@ import {
 import { BlogPostType, BlogStep } from '../types/tools';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
+  BOOTSTRAPPED_ADMIN_EMAILS,
   OperationType,
   db,
   handleFirestoreError,
+  isBootstrappedAdminEmail,
 } from '../lib/firebase';
 import {
   BlogPostWithMeta,
@@ -667,9 +670,7 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
   const handleToggleBootstrapFallback = async () => {
     if (!db || !user) return;
     const hasOtherSuperAdmin = adminEmails.some(
-      (a) =>
-        a.role === 'superadmin' &&
-        a.email.toLowerCase() !== BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+      (a) => a.role === 'superadmin' && !isBootstrappedAdminEmail(a.email)
     );
     if (!bootstrapDisabled && !hasOtherSuperAdmin) {
       showToast(
@@ -933,7 +934,32 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
             type="button"
             onClick={() => {
               void signInWithGoogle().catch((err) => {
-                showToast('err', err instanceof Error ? err.message : 'Sign-in failed');
+                const rawMsg = err instanceof Error ? err.message : 'Sign-in failed';
+                const code =
+                  err && typeof err === 'object' && 'code' in err
+                    ? String((err as { code?: unknown }).code || '')
+                    : '';
+                if (code === 'auth/popup-blocked' || rawMsg.includes('popup-blocked')) {
+                  showToast(
+                    'err',
+                    'ব্রাউজার পপ-আপ ব্লক করেছে (auth/popup-blocked)। অ্যাড্রেস বার থেকে Pop-up Allow করুন অথবা নিচের "নতুন ট্যাবে খুলুন" বাটনটি ব্যবহার করুন।'
+                  );
+                } else if (
+                  code === 'auth/popup-closed-by-user' ||
+                  rawMsg.includes('popup-closed-by-user')
+                ) {
+                  showToast('err', 'লগইন পপ-আপ বন্ধ করা হয়েছে। আবার চেষ্টা করুন।');
+                } else if (
+                  code === 'auth/unauthorized-domain' ||
+                  rawMsg.includes('unauthorized-domain')
+                ) {
+                  showToast(
+                    'err',
+                    'এই ডোমেইনটি Firebase Console → Authentication → Authorized Domains-এ যোগ করা নেই।'
+                  );
+                } else {
+                  showToast('err', rawMsg);
+                }
               });
             }}
             className="w-full rounded-[12px] py-3 px-5 text-sm font-bold bg-[#0f2a5c] hover:bg-[#193d7f] text-white cursor-pointer transition-colors"
@@ -941,15 +967,26 @@ export const AdminPanelPage: React.FC<AdminPanelPageProps> = ({ onBack }) => {
             Sign in with Google / গুগল দিয়ে লগইন করুন
           </button>
 
+          <a
+            href={typeof window !== 'undefined' ? window.location.href : '#admin'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[12px] py-2.5 px-4 text-xs sm:text-sm font-bold border border-[var(--bd)] bg-[var(--bg)] hover:border-[#f57c00] text-[var(--tx)] transition-colors"
+          >
+            <ExternalLink className="w-4 h-4 text-[#f57c00]" />
+            নতুন ট্যাবে খুলে লগইন করুন (Popup Block হলে)
+          </a>
+
           {bannerMsg && (
             <div className="rounded-[10px] p-3 text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
               {bannerMsg.text}
             </div>
           )}
 
-          <p className="text-[11px] text-[var(--mut)] m-0">
-            অনুমোদিত Admin Gmail দিয়ে সাইন-ইন করুন (Default:{' '}
-            <span className="font-mono">{BOOTSTRAPPED_ADMIN_EMAIL}</span>)
+          <p className="text-[11px] text-[var(--mut)] m-0 leading-relaxed">
+            অনুমোদিত Admin Gmail দিয়ে সাইন-ইন করুন:
+            <br />
+            <span className="font-mono">{BOOTSTRAPPED_ADMIN_EMAILS.join(' • ')}</span>
           </p>
         </div>
       </div>

@@ -3,6 +3,16 @@ import { Auth, GoogleAuthProvider, getAuth } from 'firebase/auth';
 import { Firestore, doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'quicktakeiqchannel@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAILS = [
+  'quicktakeiqchannel@gmail.com',
+  'garai.com2006@gmail.com',
+] as const;
+
+export function isBootstrappedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const lower = email.trim().toLowerCase();
+  return BOOTSTRAPPED_ADMIN_EMAILS.some((e) => e.toLowerCase() === lower);
+}
 
 const apiKey = (import.meta.env.VITE_FIREBASE_API_KEY || '').trim();
 const customDatabaseId = (import.meta.env.VITE_FIREBASE_DATABASE_ID || '').trim();

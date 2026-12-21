@@ -31,13 +31,13 @@ import {
 } from '../config/photoPresetsConfig';
 import { BlogPost, ToolItem } from '../types/tools';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
   auth,
   db,
   ensureFirebaseInitialized,
   googleProvider,
   handleFirestoreError,
+  isBootstrappedAdminEmail,
   isFirebaseConfigured,
 } from '../lib/firebase';
 
@@ -172,7 +172,7 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({
         if (String(err).toLowerCase().includes('permission')) deniedCount++;
       }
 
-      if (emailLower === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      if (isBootstrappedAdminEmail(emailLower)) {
         try {
           const bootSnap = await getDoc(doc(db, 'adminSettings', 'bootstrap'));
           return { allowed: !bootSnap.exists(), blockedByRules: false };

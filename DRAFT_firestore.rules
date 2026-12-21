@@ -41,7 +41,10 @@ service cloud.firestore {
 
     function isBootstrappedAdmin() {
       return isEmailVerified() &&
-        request.auth.token.email.lower() == 'quicktakeiqchannel@gmail.com' &&
+        request.auth.token.email.lower() in [
+          'quicktakeiqchannel@gmail.com',
+          'garai.com2006@gmail.com'
+        ] &&
         !exists(/databases/$(database)/documents/adminSettings/bootstrap);
     }
 
