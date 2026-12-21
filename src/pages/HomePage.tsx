@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, MessageSquarePlus, Search, Star, Trash2, X } from 'lucide-react';
+import { Clock, MessageSquarePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { BlogPostType, RouteView, ToolItem } from '../types/tools';
 import { GradientToolCard, PdfToolCard } from '../components/ToolCard';
 import { BlogCard } from '../components/BlogCard';
@@ -39,6 +39,23 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [suggestSavedCloud, setSuggestSavedCloud] = useState(false);
 
   const [blogFilter, setBlogFilter] = useState<'all' | BlogPostType>('all');
+
+  const NEW_BATCH_IDS = [
+    'text-studio',
+    'scan-to-pdf',
+    'date-tools',
+    'barcode-labels',
+    'dev-utils',
+    'pdf-metadata',
+  ];
+
+  const newlyAddedTools = useMemo(
+    () =>
+      NEW_BATCH_IDS.map((id) => tools.find((t) => t.id === id)).filter(
+        (t): t is ToolItem => Boolean(t)
+      ),
+    [tools]
+  );
 
   const premiumTools = useMemo(() => tools.filter((t) => t.group === 'premium'), [tools]);
   const freeTools = useMemo(() => tools.filter((t) => t.group === 'free'), [tools]);
@@ -427,6 +444,29 @@ export const HomePage: React.FC<HomePageProps> = ({
           </section>
         );
       })()}
+
+      {/* Newly Added Tools Highlight */}
+      {newlyAddedTools.length > 0 && (
+        <section
+          id="newly-added"
+          className="border-2 border-[#f57c00]/50 rounded-[22px] p-5 sm:p-6 bg-[var(--card)] space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold m-0 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#f57c00]" />
+                নতুন যোগ করা টুলস / Newly Added Tools ({newlyAddedTools.length})
+              </h2>
+              <p className="text-[13px] text-[var(--mut)] m-0 mt-0.5">
+                Text Studio, Camera Scan, Date &amp; Deadline, Barcode Sticker, Password/DPI/Color ও PDF Metadata Editor
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+            {newlyAddedTools.map((tool, index) => renderAnyToolCard(tool, index))}
+          </div>
+        </section>
+      )}
 
       {/* Premium Tools Grid */}
       <section
